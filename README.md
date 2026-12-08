@@ -1,6 +1,6 @@
 # Last Mile Workflow
 
-A type-safe, workspace for **rent-payment intake, verification, reconciliation, and review**: payment proof is converted into structured payment data, checked by durable automation, persisted with its source, confirmed by authorized staff, recorded against rent, and followed up with the tenant.
+A type-safe workspace for **rent-payment intake, verification, reconciliation, and review**: payment proof is converted into structured payment data, checked by durable automation, persisted with its source, confirmed by authorized staff, recorded against rent, and followed up with the tenant.
 
 ## Problem
 
