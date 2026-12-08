@@ -1,159 +1,180 @@
-# Turborepo starter
+# Last Mile Workflow
 
-This Turborepo starter is maintained by the Turborepo core team.
+A type-safe, portfolio-quality workspace for an **AI-assisted payment review pipeline**: incoming messages are converted into structured payment data, checked by durable automation, persisted, and reviewed by authorized staff in a dashboard.
 
-## Using this example
+This is a **local development portfolio project**, not a production deployment. It does not require a real Meta Business account, real payments, or production secrets. It demonstrates a pattern previously used in a client project.
 
-Run the following command:
+## What it builds
 
-```sh
-npx create-turbo@latest
+```text
+Tenant forwards payment message
+        │
+        ▼
+Meta / WhatsApp
+        │  verified webhook + optional media
+        ▼
+Cloudflare Hono API
+        │  Workers AI extraction + typed decisions
+        ▼
+Cloudflare Workflows
+        │  durable steps, retries, batching, human approval
+        ▼
+Supabase
+        │  payment records, extracted fields, review state, media references
+        ▼
+Next.js dashboard
+        │  inspect original + extracted data, edit, approve, reject
+        ▼
+Durable downstream steps
 ```
 
-## What's inside?
+## Core technologies
 
-This Turborepo includes the following packages/apps:
+- **[Next.js](https://nextjs.org/) + React + TypeScript** — review dashboard, route handlers, and server-side calls into Cloudflare.
+- **[Supabase](https://supabase.com/)** — Postgres, Auth, Storage, Row Level Security, and a JavaScript client; shared by Next.js and Cloudflare. Local Supabase setup lives in `apps/web`.
+- **[Cloudflare Workers](https://developers.cloudflare.com/workers/) + [Hono](https://hono.dev/)** — a lightweight API using Cloudflare bindings, REST endpoints, optional Hono RPC type sharing, and external API integrations.
+- **[Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/)** — inference through `env.AI`, without managing inference servers or model API keys.
+  - **[Clairic](https://developers.cloudflare.com/workers-ai/models/clairic/)** (`@cf/cloudflare/clairic`) — image input to typed, schema-shaped output with confidence information.
+  - **[Clef](https://developers.cloudflare.com/workers-ai/models/clef/)** (`@cf/cloudflare/clef`) — typed decisions and routing when the system must choose among allowed answers. Clef-flash is an optional lighter variant.
+- **[Cloudflare Workflows](https://developers.cloudflare.com/workflows/)** — durable, checkpointed multi-step execution; retries; sleeps; `step.do`, `step.sleep`, `step.waitForEvent`; human-in-the-loop pauses; failure recovery; scalable batched work. Compose with Cloudflare Queues when independent queueing or backpressure is needed.
+- **[Meta Business API](https://developers.facebook.com/docs/whatsapp)** — WhatsApp / Business Platform inbound webhooks, media, and outbound Graph API calls. Meta verification is independent of Supabase Auth; see [Architecture Decisions](docs/architecture-decisions.md).
+- **[Turborepo](https://turborepo.dev/) + [pnpm](https://pnpm.io/)** — shared monorepo workspace, cached tasks, reusable packages.
+- **TypeScript end to end** — no Python; shared schemas and types at application, workflow, database, and external API boundaries.
 
-### Apps and Packages
+## Architecture boundaries
 
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `@next/eslint-plugin-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+### Presentation
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
+`apps/web` is a Next.js application and the presentation layer for the review console. The target dashboard renders original and extracted payment data, lets authorized reviewers inspect, edit, approve, or reject work, and calls Cloudflare through a small API. It must not expose service-role keys, Cloudflare secrets, Meta tokens, or App Secrets to browser code.
 
-### Utilities
+### Orchestration
 
-This Turborepo has some additional tools already setup for you:
+The planned `apps/cloudflare-ai` workspace contains a Hono + Cloudflare Worker API, Workers AI calls, external API integrations, and Cloudflare Workflows. Hono keeps request handling small; Workflows owns long-running, retryable, checkpointed work rather than a fragile chain of in-memory calls. Independent work can run concurrently; irreversible actions require validation and human review.
 
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
+### Data
 
-### Build
+Supabase stores payment records, extracted fields, confidence scores, review status, audit information, and references to original media. Supabase Auth protects staff access; Row Level Security limits what reviewers can read or change. Large media and temporary payloads should not be forced through workflow step results.
 
-To build all apps and packages, run the following command:
+### External APIs
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+- **Meta / WhatsApp** sends inbound messages and accepts outbound Graph API requests. Inbound webhooks require Meta verification; outbound calls require a Bearer token.
+- **Supabase** stores and returns application data; it does not replace Meta webhook verification.
+- **Supabase Auth** protects human reviewers; it is not used to authenticate Meta.
 
-```sh
-cd my-turborepo
-turbo build
+## Workspace
+
+Current workspace:
+
+```text
+apps/
+└── web/                    Next.js review application (`web`)
+packages/
+├── eslint-config/          Shared ESLint configuration (`@repo/eslint-config`)
+├── typescript-config/      Shared TypeScript configuration (`@repo/typescript-config`)
+└── ui/                     Shared React components (`@repo/ui`)
 ```
 
-Without global `turbo`, use your package manager:
+Target additions, tracked in the checklist below:
 
-```sh
-cd my-turborepo
-npx turbo build
-pnpm exec turbo build
-pnpm exec turbo build
+```text
+apps/
+└── cloudflare-ai/          Hono + Cloudflare Workers + Workers AI + Workflows
+packages/
+└── shared/                 Shared Zod schemas, types, and client helpers
 ```
 
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+Package-specific instructions belong in nested READMEs. In particular, see [`apps/web/README.md`](apps/web/README.md) for running the Next.js app and local Supabase. Shared repo instructions are in [`AGENTS.md`](AGENTS.md).
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+## Local development
 
-```sh
-turbo build --filter=docs
-```
-
-Without global `turbo`:
+**Requirements:** Node.js 24+, pnpm 11.25.0. Supabase CLI is installed in `apps/web`; local Supabase setup is documented in `apps/web/README.md`. Cloudflare and Meta credentials are only needed for the planned integrations and should remain in local env files or secret stores.
 
 ```sh
-npx turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
+pnpm install
+pnpm dev
 ```
 
-### Develop
-
-To develop all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+Run only the web app:
 
 ```sh
-cd my-turborepo
-turbo dev
+pnpm --filter web dev
 ```
 
-Without global `turbo`, use your package manager:
+The web app runs on port `7000`. Root scripts are:
 
 ```sh
-cd my-turborepo
-npx turbo dev
-pnpm exec turbo dev
-pnpm exec turbo dev
+pnpm dev        # Start apps and packages in development mode
+pnpm build      # Build everything
+pnpm lint       # Lint everything
+pnpm check-types
+pnpm format     # Format Markdown and TypeScript
 ```
 
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+## Progress
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+Unchecked items are planned, in progress, or not yet implemented. When this project is finalized, remove the progress checklists; checked and unchecked scaffolding checkboxes can be dropped once the shipped project speaks for itself.
 
-```sh
-turbo dev --filter=web
-```
+### Foundation
 
-Without global `turbo`:
+- [ ] Set up dashboard with Supabase
+- [ ] Add shared payment, extraction, confidence, review, and workflow event schemas
+- [ ] Add payment review queue and detail views
+- [ ] Display original payment media alongside extracted fields
+- [ ] Add inline editing
+- [ ] Add approve, reject, and corrected-data review actions
+- [ ] Persist extracted data, review status, reviewer identity, and audit history
+- [ ] Add Supabase Auth for staff reviewers
+- [ ] Add Row Level Security policies for reviewer roles
+- [ ] Connect Next.js to the Cloudflare API
+- [ ] Add local sample payments and recorded inbound payloads
 
-```sh
-npx turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-```
+### Cloudflare AI and workflows
 
-### Remote Caching
+- [ ] Create `apps/cloudflare-ai` with Hono + Cloudflare Workers
+- [ ] Add `AI` binding and call Workers AI through `env.AI`
+- [ ] Add **Clairic** image-to-schema extraction using `@cf/cloudflare/clairic`
+- [ ] Validate Clairic output against shared TypeScript / Zod schemas and confidence thresholds
+- [ ] Add **Clef** typed decision routing using `@cf/cloudflare/clef` for this-or-that choices
+- [ ] Add Cloudflare Workflow binding
+- [ ] Implement durable `extract → validate → persist → wait for review → finalize` pipeline
+- [ ] Isolate side effects in individual `step.do()` calls
+- [ ] Add retries with backoff and `NonRetryableError` for invalid inputs
+- [ ] Add idempotency keys and replay protection
+- [ ] Add `step.waitForEvent()` for human approval with timeouts
+- [ ] Add approval, rejection, correction, and rejected/failed compensation paths
+- [ ] Add batched processing, concurrency control, and backpressure
+- [ ] Add workflow progress reporting and observability
+- [ ] Send approved records to downstream systems only after review
 
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
+### Meta Business API
 
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
+Local portfolio scope: use recorded fixtures and a local stub; no real Meta Business registration, production webhook, production token, or payment processing is required. Meta's verification layer is documented in [Architecture Decisions](docs/architecture-decisions.md).
 
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
+- [ ] Create local Meta webhook fixtures for accepted, unauthorized, malformed, replayed, and media messages
+- [ ] Add GET webhook verification: `hub.mode=subscribe`, `hub.verify_token`, `hub.challenge`
+- [ ] Compare inbound verify token to `WHATSAPP_WEBHOOK_VERIFY_TOKEN`
+- [ ] Return `hub.challenge` with HTTP 200 on success; reject failed verification with a 4xx response
+- [ ] Add POST inbound webhook handler for forwarded payment messages
+- [ ] Verify `X-Hub-Signature-256` using HMAC-SHA256 over **raw request body bytes**
+- [ ] Use Meta App Secret as the HMAC key; do not use Supabase Auth to verify Meta signatures
+- [ ] Use timing-safe comparison; verify before JSON parsing or re-serialization
+- [ ] Reject invalid, missing, stale, or replayed webhooks safely
+- [ ] Deduplicate inbound messages by provider message ID
+- [ ] Parse verified Meta payloads into shared payment schemas
+- [ ] Add inbound media download using `Authorization: Bearer <ACCESS_TOKEN>`
+- [ ] Keep access tokens as a local stub in this portfolio; use a production-scoped Meta System User token only for a real deployment
+- [ ] Add outbound Graph API client for required Business API calls
+- [ ] Add contract tests for verification, raw-body signature checking, payload mapping, and retry safety
+- [ ] Document required environment variable **names**, never committed values
+- [ ] Trigger the appropriate Cloudflare Workflow only after verification and validation
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+### Final cleanup
 
-```sh
-cd my-turborepo
-turbo login
-```
+- [ ] Replace sample payloads with safe fixtures; remove any real personal or payment data
+- [ ] Verify no secrets are committed
+- [ ] Run type checking, linting, builds, workflow tests, and webhook verification tests
+- [ ] Remove progress checklists for the shipped version
 
-Without global `turbo`, use your package manager:
+## Architecture Decisions
 
-```sh
-cd my-turborepo
-npx turbo login
-pnpm exec turbo login
-pnpm exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo link
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo link
-pnpm exec turbo link
-pnpm exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+See [`docs/architecture-decisions.md`](docs/architecture-decisions.md) for the two-layer authentication model, Meta verification mechanisms, Cloudflare AI / Workflows boundary, local-only scope, and durable execution constraints.
