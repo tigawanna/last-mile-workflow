@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { CreditCardIcon, SettingsIcon, UsersIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import { AppShell } from "@/components/app-shell";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +23,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { queryKeys } from "@/lib/query-keys";
 import { getSupabaseBrowserClient, type Payment } from "@/lib/supabase";
+
+type DashboardData = {
+  paymentsReceived: number;
+  needsReview: number;
+  approved: number;
+  recentPayments: Payment[];
+  isAdmin: boolean;
+};
 
 export default function Home() {
   return (
@@ -34,99 +43,54 @@ export default function Home() {
 }
 
 function Dashboard() {
-  const [paymentsReceived, setPaymentsReceived] = useState<number | null>(null);
-  const [needsReview, setNeedsReview] = useState<number | null>(null);
-  const [approved, setApproved] = useState<number | null>(null);
-  const [recentPayments, setRecentPayments] = useState<Payment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const supabase = getSupabaseBrowserClient();
+  const dashboardQuery = useQuery({
+    queryKey: queryKeys.dashboard,
+    queryFn: () => loadDashboard(),
+  });
 
-  useEffect(() => {
-    let mounted = true;
+  async function loadDashboard(): Promise<DashboardData> {
+    const { data: userData } = await supabase.auth.getUser();
+    const userId = userData.user?.id;
 
-    async function loadDashboard() {
-      const supabase = getSupabaseBrowserClient();
+    const [paymentDashboardQuery, profileQuery] = await Promise.all([
+      supabase.rpc("get_payment_dashboard"),
+      userId
+        ? supabase
+            .from("profiles")
+            .select("role")
+            .eq("id", userId)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+    ]);
 
-      try {
-        const { data: userData } = await supabase.auth.getUser();
-        const userId = userData.user?.id;
+    if (paymentDashboardQuery.error)
+      throw new Error(paymentDashboardQuery.error.message);
+    if (profileQuery.error) throw new Error(profileQuery.error.message);
 
-        const [
-          receivedQuery,
-          reviewQuery,
-          approvedQuery,
-          recentQuery,
-          profileQuery,
-        ] = await Promise.all([
-          supabase.from("payments").select("*", { count: "exact", head: true }),
-          supabase
-            .from("payments")
-            .select("*", { count: "exact", head: true })
-            .eq("status", "needs_review"),
-          supabase
-            .from("payments")
-            .select("*", { count: "exact", head: true })
-            .eq("status", "approved"),
-          supabase
-            .from("payments")
-            .select("*")
-            .order("created_at", { ascending: false })
-            .limit(5),
-          userId
-            ? supabase
-                .from("profiles")
-                .select("role")
-                .eq("id", userId)
-                .maybeSingle()
-            : Promise.resolve({ data: null, error: null }),
-        ]);
+    const paymentDashboard =
+      paymentDashboardQuery.data as PaymentDashboard | null;
 
-        const queryError =
-          receivedQuery.error ??
-          reviewQuery.error ??
-          approvedQuery.error ??
-          recentQuery.error;
-
-        if (queryError) {
-          throw new Error(queryError.message);
-        }
-
-        if (!mounted) return;
-
-        setPaymentsReceived(receivedQuery.count ?? 0);
-        setNeedsReview(reviewQuery.count ?? 0);
-        setApproved(approvedQuery.count ?? 0);
-        setRecentPayments(recentQuery.data ?? []);
-        setIsAdmin(profileQuery.data?.role === "admin");
-      } catch (loadError) {
-        if (mounted) {
-          setError(
-            loadError instanceof Error
-              ? loadError.message
-              : "Unable to load dashboard.",
-          );
-        }
-      } finally {
-        if (mounted) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadDashboard();
-
-    return () => {
-      mounted = false;
+    return {
+      paymentsReceived: paymentDashboard?.paymentsReceived ?? 0,
+      needsReview: paymentDashboard?.needsReview ?? 0,
+      approved: paymentDashboard?.approved ?? 0,
+      recentPayments: paymentDashboard?.recentPayments ?? [],
+      isAdmin: profileQuery.data?.role === "admin",
     };
-  }, []);
+  }
+
+  const data = dashboardQuery.data;
+  const loading = dashboardQuery.isPending;
+  const error =
+    dashboardQuery.error instanceof Error ? dashboardQuery.error.message : null;
 
   return (
     <div className="space-y-6">
       <section className="grid gap-4 md:grid-cols-3">
         <MetricCard
           title="Payments received"
-          value={paymentsReceived}
+          value={data?.paymentsReceived ?? null}
           description="All payment records received"
           icon={CreditCardIcon}
           href="/payments"
@@ -134,7 +98,7 @@ function Dashboard() {
         />
         <MetricCard
           title="Needs review"
-          value={needsReview}
+          value={data?.needsReview ?? null}
           description="Payments awaiting verification"
           icon={CreditCardIcon}
           href="/payments"
@@ -142,7 +106,7 @@ function Dashboard() {
         />
         <MetricCard
           title="Approved"
-          value={approved}
+          value={data?.approved ?? null}
           description="Confirmed payments"
           icon={CreditCardIcon}
           href="/payments"
@@ -162,7 +126,7 @@ function Dashboard() {
           title="Users"
           description="Admins and employees"
           icon={UsersIcon}
-          adminOnly={!isAdmin}
+          adminOnly={!data?.isAdmin}
         />
         <LinkCard
           href="/settings"
@@ -193,7 +157,7 @@ function Dashboard() {
               <Skeleton className="h-8 w-full" />
               <Skeleton className="h-8 w-full" />
             </div>
-          ) : recentPayments.length === 0 ? (
+          ) : !data?.recentPayments.length ? (
             <p className="text-sm text-muted-foreground">
               No payments received yet.
             </p>
@@ -209,7 +173,7 @@ function Dashboard() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {recentPayments.map((payment) => (
+                {data.recentPayments.map((payment) => (
                   <TableRow key={payment.id}>
                     <TableCell className="font-medium">
                       {payment.tenant_name}

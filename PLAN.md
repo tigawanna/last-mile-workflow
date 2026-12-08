@@ -246,7 +246,9 @@ Confirm exact required versus optional fields with safe sample payment messages.
 
 ### App foundation
 
-- [ ] Replace placeholder `apps/web/app/page.tsx` only after confirming no pre-existing work would be overwritten.
+- [x] Replace placeholder `apps/web/app/page.tsx` only after confirming no pre-existing work would be overwritten.
+- [x] Add TanStack Query `QueryClientProvider`; use queries + mutations + invalidation for payments, profiles, dashboard, + current session / profile; remove ad-hoc server-data `useEffect` + `useState`.
+- [x] Add TanStack Form `createFormHook`; add Zod validation; add reusable pre-bound `TextField`, `NumberField`, `SelectField`, `TextAreaField`, `CheckboxField`, `SubscribeButton`; implement login + payment + user forms.
 - [ ] Create review app shell, navigation, metadata, responsive layout, theme, accessibility baseline.
 - [ ] Reuse `@repo/ui`, shadcn components, `cn`, `date-fns`, `lucide-react`, table, form, dialog, sheet, badge, button, input, select, textarea, checkbox, card, tabs, toast, skeleton, empty, alert, pagination, dropdown, scroll-area, separator, tooltip, sonner / toast patterns as available.
 - [ ] Keep app-specific components local unless genuinely reusable.
