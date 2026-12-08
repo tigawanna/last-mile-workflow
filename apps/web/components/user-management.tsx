@@ -22,31 +22,23 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCurrentProfile } from "@/hooks/use-current-profile";
-import { queryKeys } from "@/lib/query-keys";
+import { queryKeys } from "@/src/data-access-layer/query-keys";
 import {
-  getSupabaseBrowserClient,
-  type AppProfile,
-  type AppRole,
-} from "@/lib/supabase";
-import type { CreateUserFormValues } from "@/lib/user-form";
+  profilesQueryOptions,
+  updateProfileMutationOptions,
+  type ProfileUpdates,
+} from "@/src/data-access-layer/profiles/profiles-query-options";
+import {
+  createUserMutationOptions,
+  deleteUserMutationOptions,
+} from "@/src/data-access-layer/users/users-mutation-options";
+import type { AppProfile, AppRole } from "@/lib/supabase";
 
 export function UserManagement() {
   const queryClient = useQueryClient();
-  const supabase = getSupabaseBrowserClient();
   const { userId, isAdmin, isLoading: profileLoading } = useCurrentProfile();
 
-  const usersQuery = useQuery({
-    queryKey: queryKeys.profiles,
-    queryFn: async (): Promise<AppProfile[]> => {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("*")
-        .order("created_at", { ascending: true });
-      if (error) throw new Error(error.message);
-      return data ?? [];
-    },
-    enabled: isAdmin,
-  });
+  const usersQuery = useQuery(profilesQueryOptions(isAdmin));
 
   const invalidateProfiles = async () => {
     await queryClient.invalidateQueries({ queryKey: queryKeys.profiles });
@@ -56,58 +48,18 @@ export function UserManagement() {
       });
   };
 
-  async function authHeaders(): Promise<Record<string, string>> {
-    const { data, error } = await supabase.auth.getSession();
-    if (error) throw new Error(error.message);
-    const accessToken = data.session?.access_token;
-
-    return {
-      "Content-Type": "application/json",
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-    };
-  }
-
   const createUser = useMutation({
-    mutationFn: async (values: CreateUserFormValues) => {
-      const response = await fetch("/api/users", {
-        method: "POST",
-        headers: await authHeaders(),
-        body: JSON.stringify(values),
-      });
-      const result = (await response.json()) as { error?: string };
-      if (!response.ok)
-        throw new Error(result.error ?? "Unable to create user.");
-    },
+    ...createUserMutationOptions,
     onSuccess: invalidateProfiles,
   });
 
   const updateUser = useMutation({
-    mutationFn: async ({
-      userId,
-      updates,
-    }: {
-      userId: string;
-      updates: Partial<Pick<AppProfile, "full_name" | "role" | "is_active">>;
-    }) => {
-      const { error } = await supabase
-        .from("profiles")
-        .update(updates)
-        .eq("id", userId);
-      if (error) throw new Error(error.message);
-    },
+    ...updateProfileMutationOptions,
     onSuccess: invalidateProfiles,
   });
 
   const deleteUser = useMutation({
-    mutationFn: async (id: string) => {
-      const response = await fetch(`/api/users/${id}`, {
-        method: "DELETE",
-        headers: await authHeaders(),
-      });
-      const result = (await response.json()) as { error?: string };
-      if (!response.ok)
-        throw new Error(result.error ?? "Unable to delete user.");
-    },
+    ...deleteUserMutationOptions,
     onSuccess: invalidateProfiles,
   });
 
@@ -123,10 +75,7 @@ export function UserManagement() {
             ? deleteUser.error.message
             : null;
 
-  function changeUser(
-    id: string,
-    updates: Partial<Pick<AppProfile, "full_name" | "role" | "is_active">>,
-  ) {
+  function changeUser(id: string, updates: ProfileUpdates) {
     updateUser.mutate({ userId: id, updates });
   }
 

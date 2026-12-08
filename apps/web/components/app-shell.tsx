@@ -7,22 +7,26 @@ import type { User } from "@supabase/supabase-js";
 import Link from "next/link";
 
 import { AppSidebar } from "@/components/app-sidebar";
+import { profileQueryOptions } from "@/src/data-access-layer/profiles/profiles-query-options";
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import {
   SidebarInset,
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { queryKeys } from "@/lib/query-keys";
+import { queryKeys } from "@/src/data-access-layer/query-keys";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 
 export function AppShell({
   title,
   description,
+  actions,
   children,
 }: {
   title: string;
   description?: string;
+  actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -31,22 +35,7 @@ export function AppShell({
   const [user, setUser] = useState<User | null>(null);
   const supabase = getSupabaseBrowserClient();
 
-  const profileQuery = useQuery({
-    queryKey: queryKeys.profile(user?.id),
-    queryFn: async () => {
-      if (!user?.id) return null;
-
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (error) throw new Error(error.message);
-      return data;
-    },
-    enabled: !!user?.id,
-  });
+  const profileQuery = useQuery(profileQueryOptions(user?.id));
 
   useEffect(() => {
     let mounted = true;
@@ -107,31 +96,42 @@ export function AppShell({
   const profile = profileQuery.data ?? null;
 
   return (
-    <SidebarProvider>
+    <SidebarProvider
+      defaultOpen={false}
+      className="app-shell h-svh overflow-hidden"
+    >
       <AppSidebar profile={profile} email={user.email ?? null} />
-      <SidebarInset>
-        <header className="flex h-16 shrink-0 items-center gap-3 border-b px-4">
-          <SidebarTrigger />
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-base font-semibold">{title}</h1>
-            {description ? (
-              <p className="truncate text-xs text-muted-foreground">
-                {description}
-              </p>
+      <SidebarInset className="min-h-0">
+        <header className="bg-background sticky top-0 z-30 flex h-16 items-center justify-between gap-2 px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
+          <div className="flex min-w-0 items-center gap-2">
+            <SidebarTrigger className="-ml-1" />
+            <Separator orientation="vertical" className="mr-2 h-4" />
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-semibold">{title}</h1>
+              {description ? (
+                <p className="truncate text-xs text-muted-foreground">
+                  {description}
+                </p>
+              ) : null}
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {actions}
+            {profile?.role === "admin" ? (
+              <Button
+                variant="outline"
+                size="sm"
+                render={<Link href="/users" />}
+                nativeButton={false}
+              >
+                Admin
+              </Button>
             ) : null}
           </div>
-          {profile?.role === "admin" ? (
-            <Button
-              variant="outline"
-              size="sm"
-              render={<Link href="/users" />}
-              nativeButton={false}
-            >
-              Admin
-            </Button>
-          ) : null}
         </header>
-        <main className="flex-1 p-4 md:p-6">{children}</main>
+        <main className="@container/main flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-auto p-6">
+          {children}
+        </main>
       </SidebarInset>
     </SidebarProvider>
   );

@@ -23,18 +23,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { queryKeys } from "@/lib/query-keys";
-import { getSupabaseBrowserClient, type Payment } from "@/lib/supabase";
-
-type DashboardData = {
-  paymentsReceived: number;
-  needsReview: number;
-  approved: number;
-  recentPayments: Payment[];
-  isAdmin: boolean;
-};
-
-type PaymentDashboard = Omit<DashboardData, "isAdmin">;
+import {
+  dashboardQueryOptions,
+  type DashboardData,
+} from "@/src/data-access-layer/payments/payments-query-options";
+import type { Payment } from "@/lib/supabase";
 
 export default function Home() {
   return (
@@ -45,42 +38,7 @@ export default function Home() {
 }
 
 function Dashboard() {
-  const supabase = getSupabaseBrowserClient();
-  const dashboardQuery = useQuery({
-    queryKey: queryKeys.dashboard,
-    queryFn: () => loadDashboard(),
-  });
-
-  async function loadDashboard(): Promise<DashboardData> {
-    const { data: userData } = await supabase.auth.getUser();
-    const userId = userData.user?.id;
-
-    const [paymentDashboardQuery, profileQuery] = await Promise.all([
-      supabase.rpc("get_payment_dashboard"),
-      userId
-        ? supabase
-            .from("profiles")
-            .select("role")
-            .eq("id", userId)
-            .maybeSingle()
-        : Promise.resolve({ data: null, error: null }),
-    ]);
-
-    if (paymentDashboardQuery.error)
-      throw new Error(paymentDashboardQuery.error.message);
-    if (profileQuery.error) throw new Error(profileQuery.error.message);
-
-    const paymentDashboard =
-      paymentDashboardQuery.data as PaymentDashboard | null;
-
-    return {
-      paymentsReceived: paymentDashboard?.paymentsReceived ?? 0,
-      needsReview: paymentDashboard?.needsReview ?? 0,
-      approved: paymentDashboard?.approved ?? 0,
-      recentPayments: paymentDashboard?.recentPayments ?? [],
-      isAdmin: profileQuery.data?.role === "admin",
-    };
-  }
+  const dashboardQuery = useQuery(dashboardQueryOptions);
 
   const data = dashboardQuery.data;
   const loading = dashboardQuery.isPending;

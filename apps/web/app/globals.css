@@ -127,3 +127,17 @@
     @apply font-sans;
     }
 }
+
+.auth-shell,
+.app-shell {
+    --primary: oklch(0.51 0.12 156);
+    --primary-foreground: oklch(0.985 0.01 150);
+    --ring: oklch(0.58 0.12 156);
+    --accent: oklch(0.94 0.035 156);
+    --accent-foreground: oklch(0.24 0.06 156);
+    --sidebar-primary: oklch(0.51 0.12 156);
+    --sidebar-primary-foreground: oklch(0.985 0.01 150);
+    --sidebar-accent: oklch(0.94 0.035 156);
+    --sidebar-accent-foreground: oklch(0.24 0.06 156);
+    --sidebar-ring: oklch(0.58 0.12 156);
+}

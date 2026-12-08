@@ -1,6 +1,8 @@
 "use client";
 
 import { useSelector } from "@tanstack/react-form";
+import { EyeIcon, EyeOffIcon } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -67,6 +69,67 @@ export function TextField({
         autoComplete={autoComplete}
         required={required}
         maxLength={maxLength}
+        minLength={minLength}
+      />
+      {description ? (
+        <p className="text-xs text-muted-foreground">{description}</p>
+      ) : null}
+      {errors.length > 0 ? (
+        <p className="text-sm text-destructive" role="alert">
+          {errors.join(", ")}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function PasswordField({
+  label,
+  required,
+  description,
+  placeholder,
+  autoComplete,
+  minLength,
+}: FieldWrapperProps & {
+  placeholder?: string;
+  autoComplete?: string;
+  minLength?: number;
+}) {
+  const field = useFieldContext<string>();
+  const errors = useVisibleErrors();
+  const [showPassword, setShowPassword] = useState(false);
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-3">
+        <Label htmlFor={field.name}>
+          {label}
+          {required ? <span className="text-destructive"> *</span> : null}
+        </Label>
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
+          aria-pressed={showPassword}
+          onClick={() => setShowPassword((value) => !value)}
+        >
+          {showPassword ? (
+            <EyeOffIcon className="size-3.5" aria-hidden />
+          ) : (
+            <EyeIcon className="size-3.5" aria-hidden />
+          )}
+          {showPassword ? "Hide" : "Show"}
+        </button>
+      </div>
+      <Input
+        id={field.name}
+        name={field.name}
+        type={showPassword ? "text" : "password"}
+        value={field.state.value}
+        onBlur={field.handleBlur}
+        onChange={(event) => field.handleChange(event.target.value)}
+        placeholder={placeholder}
+        autoComplete={autoComplete}
+        required={required}
         minLength={minLength}
       />
       {description ? (

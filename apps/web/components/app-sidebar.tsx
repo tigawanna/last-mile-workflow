@@ -1,16 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   CreditCardIcon,
   LayoutDashboardIcon,
-  LogOutIcon,
   SettingsIcon,
   UsersIcon,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { DashboardSidebarUser } from "@/components/dashboard-sidebar-user";
 import {
   Sidebar,
   SidebarContent,
@@ -22,15 +21,21 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar";
-import { getSupabaseBrowserClient, type AppProfile } from "@/lib/supabase";
+import { cn } from "@/lib/utils";
+import type { AppProfile } from "@/lib/supabase";
 
-const baseNavigation = [
+const primaryNavigation = [
   { href: "/", label: "Dashboard", icon: LayoutDashboardIcon },
   { href: "/payments", label: "Payments", icon: CreditCardIcon },
-  { href: "/users", label: "Users", icon: UsersIcon, adminOnly: true },
+];
+
+const accountNavigation = [
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];
+const adminNavigation = [{ href: "/users", label: "Users", icon: UsersIcon }];
 
 export function AppSidebar({
   profile,
@@ -40,86 +45,93 @@ export function AppSidebar({
   email: string | null;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const supabase = getSupabaseBrowserClient();
+  const { open, setOpenMobile } = useSidebar();
   const isAdmin = profile?.role === "admin" && profile.is_active;
 
-  const navigation = baseNavigation.filter(
-    (item) => !item.adminOnly || isAdmin,
-  );
+  function renderLinks(items: typeof primaryNavigation) {
+    return (
+      <SidebarMenu>
+        {items.map((item) => {
+          const Icon = item.icon;
+          const isActive =
+            item.href === "/"
+              ? pathname === "/"
+              : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
-  async function signOut() {
-    await supabase.auth.signOut();
-    router.replace("/login");
-    router.refresh();
+          return (
+            <SidebarMenuItem key={item.href}>
+              <SidebarMenuButton
+                isActive={isActive}
+                tooltip={item.label}
+                render={
+                  <Link href={item.href} onClick={() => setOpenMobile(false)} />
+                }
+              >
+                <Icon aria-hidden />
+                <span>{item.label}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          );
+        })}
+      </SidebarMenu>
+    );
   }
 
   return (
-    <Sidebar>
-      <SidebarHeader className="border-b border-sidebar-border p-4">
-        <Link href="/" className="flex items-center gap-3">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <CreditCardIcon className="size-4" />
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">Last Mile Workflow</p>
-            <p className="truncate text-xs text-muted-foreground">
-              Rent payment review
-            </p>
-          </div>
-        </Link>
+    <Sidebar collapsible="icon">
+      <SidebarHeader className="bg-primary/10">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <Link
+              href="/"
+              onClick={() => setOpenMobile(false)}
+              className="flex cursor-pointer items-center justify-center rounded-sm hover:text-primary/5"
+            >
+              <CreditCardIcon
+                className={cn("text-primary", open ? "h-20 w-full" : "size-8")}
+                aria-hidden
+              />
+              <span className="sr-only">Last Mile Workflow</span>
+            </Link>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="bg-primary/10">
         <SidebarGroup>
-          <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+          <SidebarGroupLabel className="text-sm font-semibold tracking-wide">
+            Menu
+          </SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu>
-              {navigation.map((item) => {
-                const Icon = item.icon;
-                const isActive =
-                  item.href === "/"
-                    ? pathname === "/"
-                    : pathname === item.href ||
-                      pathname.startsWith(`${item.href}/`);
-
-                return (
-                  <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton
-                      isActive={isActive}
-                      render={<Link href={item.href} />}
-                    >
-                      <Icon />
-                      <span>{item.label}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
+            {renderLinks(primaryNavigation)}
           </SidebarGroupContent>
         </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel className="text-sm font-semibold tracking-wide">
+            Account
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            {renderLinks(accountNavigation)}
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        {isAdmin ? (
+          <SidebarGroup>
+            <SidebarGroupLabel className="text-sm font-semibold tracking-wide">
+              Administration
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              {renderLinks(adminNavigation)}
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ) : null}
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border p-4">
-        <div className="min-w-0 px-1">
-          <p className="truncate text-sm font-medium">
-            {profile?.full_name || email || "Signed in"}
-          </p>
-          <p className="truncate text-xs text-muted-foreground">
-            {profile?.role
-              ? `${profile.role}${profile.is_active ? "" : " (inactive)"}`
-              : email}
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          className="w-full justify-start"
-          onClick={signOut}
-        >
-          <LogOutIcon />
-          Sign out
-        </Button>
+      <SidebarFooter className="gap-3 bg-primary/15 pb-3">
+        <DashboardSidebarUser profile={profile} email={email} />
       </SidebarFooter>
+      <SidebarRail />
     </Sidebar>
   );
 }

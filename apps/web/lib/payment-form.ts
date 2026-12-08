@@ -37,6 +37,7 @@ export const paymentFormSchema = z.object({
   transaction_reference: z.string().trim().max(300),
   payment_date: z.string().min(1, "Payment date is required."),
   rent_period: z.string(),
+  original_media_path: z.string().trim().max(2000),
   notes: z.string().max(5000),
   status: z.enum(paymentStatusValues),
 });
@@ -55,6 +56,7 @@ export function emptyPaymentForm(): PaymentFormValues {
     transaction_reference: "",
     payment_date: new Date().toISOString().slice(0, 10),
     rent_period: "",
+    original_media_path: "",
     notes: "",
     status: "received",
   };

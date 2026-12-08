@@ -40,7 +40,7 @@ Rent ledger + audit + tenant confirmation + month-end reconciliation
 
 ## Core technologies
 
-- **[TanStack Query](https://tanstack.com/query/latest)** - server-state fetching, caching, invalidation, retries, and mutations; no ad-hoc `useEffect` data loading.
+- **[TanStack Query](https://tanstack.com/query/latest)** - server-state fetching, caching, invalidation, retries, + mutations; shared `queryOptions` + `mutationOptions` in `apps/web/src/data-access-layer`; no ad-hoc `useEffect` data loading.
 - **[TanStack Form](https://tanstack.com/form/latest) + [Zod](https://zod.dev/)** - type-safe validated forms; reusable pre-bound text, number, select, textarea, checkbox + submit components; TanStack Form composition; no scattered input `useState`.
 - **[Next.js](https://nextjs.org/) + React + TypeScript** - review dashboard, route handlers, and server-side calls into Cloudflare.
 - **[Supabase](https://supabase.com/)** - Postgres, Auth, Storage, Row Level Security, and a JavaScript client; shared by Next.js and Cloudflare. Local Supabase setup lives in `apps/web`.

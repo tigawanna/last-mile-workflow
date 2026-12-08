@@ -113,6 +113,16 @@ export function PaymentForm({
         </form.AppField>
       </div>
 
+      <form.AppField name="original_media_path">
+        {(field) => (
+          <field.TextField
+            label="Original proof URL / storage path"
+            description="Public URL, Supabase Storage object path, or uploaded proof reference."
+            maxLength={2000}
+          />
+        )}
+      </form.AppField>
+
       <form.AppField name="notes">
         {(field) => <field.TextAreaField label="Notes" />}
       </form.AppField>
