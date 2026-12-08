@@ -1,8 +1,9 @@
 "use client";
 
-import { Trash2Icon, UserPlusIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Trash2Icon } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { CreateUserForm } from "@/components/create-user-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,8 +13,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -22,85 +21,44 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useCurrentProfile } from "@/hooks/use-current-profile";
+import { queryKeys } from "@/lib/query-keys";
 import {
   getSupabaseBrowserClient,
   type AppProfile,
   type AppRole,
 } from "@/lib/supabase";
+import type { CreateUserFormValues } from "@/lib/user-form";
 
 export function UserManagement() {
-  const [users, setUsers] = useState<AppProfile[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const queryClient = useQueryClient();
+  const supabase = getSupabaseBrowserClient();
+  const { userId, isAdmin, isLoading: profileLoading } = useCurrentProfile();
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [role, setRole] = useState<AppRole>("employee");
-  const [creating, setCreating] = useState(false);
-
-  const supabase = useMemo(() => getSupabaseBrowserClient(), []);
-
-  const loadUsers = useCallback(async () => {
-    const { data, error: queryError } = await supabase
-      .from("profiles")
-      .select("*")
-      .order("created_at", { ascending: true });
-
-    if (queryError) {
-      setError(queryError.message);
-    } else {
-      setUsers(data ?? []);
-    }
-
-    setLoading(false);
-  }, [supabase]);
-
-  useEffect(() => {
-    let mounted = true;
-
-    async function initialize() {
-      const { data: userData } = await supabase.auth.getUser();
-      const userId = userData.user?.id ?? null;
-      if (!mounted) return;
-
-      setCurrentUserId(userId);
-
-      if (!userId) {
-        setIsAdmin(false);
-        setLoading(false);
-        return;
-      }
-
-      const { data: profile } = await supabase
+  const usersQuery = useQuery({
+    queryKey: queryKeys.profiles,
+    queryFn: async (): Promise<AppProfile[]> => {
+      const { data, error } = await supabase
         .from("profiles")
-        .select("role,is_active")
-        .eq("id", userId)
-        .maybeSingle();
+        .select("*")
+        .order("created_at", { ascending: true });
+      if (error) throw new Error(error.message);
+      return data ?? [];
+    },
+    enabled: isAdmin,
+  });
 
-      if (!mounted) return;
-
-      const admin = profile?.role === "admin" && profile.is_active;
-      setIsAdmin(admin);
-
-      if (admin) {
-        await loadUsers();
-      } else if (mounted) {
-        setLoading(false);
-      }
-    }
-
-    void initialize();
-
-    return () => {
-      mounted = false;
-    };
-  }, [loadUsers, supabase]);
+  const invalidateProfiles = async () => {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.profiles });
+    if (userId)
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.profile(userId),
+      });
+  };
 
   async function authHeaders(): Promise<Record<string, string>> {
-    const { data } = await supabase.auth.getSession();
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw new Error(error.message);
     const accessToken = data.session?.access_token;
 
     return {
@@ -109,88 +67,85 @@ export function UserManagement() {
     };
   }
 
-  async function createUser(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!isAdmin) return;
-
-    setCreating(true);
-    setError(null);
-
-    try {
+  const createUser = useMutation({
+    mutationFn: async (values: CreateUserFormValues) => {
       const response = await fetch("/api/users", {
         method: "POST",
         headers: await authHeaders(),
-        body: JSON.stringify({ email, password, full_name: fullName, role }),
+        body: JSON.stringify(values),
       });
-
       const result = (await response.json()) as { error?: string };
-
-      if (!response.ok) {
+      if (!response.ok)
         throw new Error(result.error ?? "Unable to create user.");
-      }
+    },
+    onSuccess: invalidateProfiles,
+  });
 
-      setEmail("");
-      setPassword("");
-      setFullName("");
-      setRole("employee");
-      await loadUsers();
-    } catch (createError) {
-      setError(
-        createError instanceof Error
-          ? createError.message
-          : "Unable to create user.",
-      );
-    } finally {
-      setCreating(false);
-    }
-  }
+  const updateUser = useMutation({
+    mutationFn: async ({
+      userId,
+      updates,
+    }: {
+      userId: string;
+      updates: Partial<Pick<AppProfile, "full_name" | "role" | "is_active">>;
+    }) => {
+      const { error } = await supabase
+        .from("profiles")
+        .update(updates)
+        .eq("id", userId);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: invalidateProfiles,
+  });
 
-  async function updateUser(
-    userId: string,
-    updates: Partial<Pick<AppProfile, "full_name" | "role" | "is_active">>,
-  ) {
-    if (!isAdmin) return;
-    setError(null);
-
-    const { error: updateError } = await supabase
-      .from("profiles")
-      .update(updates)
-      .eq("id", userId);
-
-    if (updateError) {
-      setError(updateError.message);
-      return;
-    }
-
-    await loadUsers();
-  }
-
-  async function deleteUser(userId: string) {
-    if (!isAdmin || userId === currentUserId) return;
-    const confirmed = window.confirm("Remove this user and their profile?");
-    if (!confirmed) return;
-
-    setError(null);
-
-    try {
-      const response = await fetch(`/api/users/${userId}`, {
+  const deleteUser = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await fetch(`/api/users/${id}`, {
         method: "DELETE",
         headers: await authHeaders(),
       });
       const result = (await response.json()) as { error?: string };
-
-      if (!response.ok) {
+      if (!response.ok)
         throw new Error(result.error ?? "Unable to delete user.");
-      }
+    },
+    onSuccess: invalidateProfiles,
+  });
 
-      await loadUsers();
-    } catch (deleteError) {
-      setError(
-        deleteError instanceof Error
-          ? deleteError.message
-          : "Unable to delete user.",
-      );
+  const users = usersQuery.data ?? [];
+  const error =
+    usersQuery.error instanceof Error
+      ? usersQuery.error.message
+      : createUser.error instanceof Error
+        ? createUser.error.message
+        : updateUser.error instanceof Error
+          ? updateUser.error.message
+          : deleteUser.error instanceof Error
+            ? deleteUser.error.message
+            : null;
+
+  function changeUser(
+    id: string,
+    updates: Partial<Pick<AppProfile, "full_name" | "role" | "is_active">>,
+  ) {
+    updateUser.mutate({ userId: id, updates });
+  }
+
+  async function removeUser(id: string) {
+    if (id === userId) return;
+    const confirmed = window.confirm("Remove this user and their profile?");
+    if (!confirmed) return;
+
+    try {
+      await deleteUser.mutateAsync(id);
+    } catch {
+      // Mutation error is rendered below.
     }
+  }
+
+  if (profileLoading) {
+    return (
+      <p className="text-sm text-muted-foreground">Loading permissions…</p>
+    );
   }
 
   if (!isAdmin) {
@@ -216,55 +171,11 @@ export function UserManagement() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form className="grid gap-4 md:grid-cols-2" onSubmit={createUser}>
-            <div className="space-y-2">
-              <Label htmlFor="new-email">Email</Label>
-              <Input
-                id="new-email"
-                type="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="new-password">Temporary password</Label>
-              <Input
-                id="new-password"
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="new-name">Full name</Label>
-              <Input
-                id="new-name"
-                value={fullName}
-                onChange={(event) => setFullName(event.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="new-role">Role</Label>
-              <select
-                id="new-role"
-                className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-                value={role}
-                onChange={(event) => setRole(event.target.value as AppRole)}
-              >
-                <option value="employee">Employee</option>
-                <option value="admin">Admin</option>
-              </select>
-            </div>
-            <div className="md:col-span-2">
-              <Button type="submit" disabled={creating}>
-                <UserPlusIcon />
-                {creating ? "Creating…" : "Create user"}
-              </Button>
-            </div>
-          </form>
+          <CreateUserForm
+            onSubmit={(values) =>
+              createUser.mutateAsync(values).then(() => undefined)
+            }
+          />
         </CardContent>
       </Card>
 
@@ -285,7 +196,7 @@ export function UserManagement() {
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
-          {loading ? (
+          {usersQuery.isPending ? (
             <p className="p-6 text-sm text-muted-foreground">Loading users…</p>
           ) : users.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">No users found.</p>
@@ -310,7 +221,7 @@ export function UserManagement() {
                         <p className="text-xs text-muted-foreground">
                           {user.email}
                         </p>
-                        {user.id === currentUserId ? (
+                        {user.id === userId ? (
                           <Badge variant="outline">You</Badge>
                         ) : null}
                       </div>
@@ -321,7 +232,7 @@ export function UserManagement() {
                         className="h-9 rounded-md border bg-background px-3 text-sm"
                         value={user.role}
                         onChange={(event) =>
-                          void updateUser(user.id, {
+                          changeUser(user.id, {
                             role: event.target.value as AppRole,
                           })
                         }
@@ -336,7 +247,7 @@ export function UserManagement() {
                           type="checkbox"
                           checked={user.is_active}
                           onChange={(event) =>
-                            void updateUser(user.id, {
+                            changeUser(user.id, {
                               is_active: event.target.checked,
                             })
                           }
@@ -349,8 +260,8 @@ export function UserManagement() {
                         <Button
                           variant="destructive"
                           size="sm"
-                          disabled={user.id === currentUserId}
-                          onClick={() => void deleteUser(user.id)}
+                          disabled={user.id === userId}
+                          onClick={() => void removeUser(user.id)}
                         >
                           <Trash2Icon />
                           Delete

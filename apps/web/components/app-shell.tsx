@@ -1,8 +1,10 @@
 "use client";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
+import Link from "next/link";
 
 import { AppSidebar } from "@/components/app-sidebar";
 import { Button } from "@/components/ui/button";
@@ -11,7 +13,8 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { getSupabaseBrowserClient, type AppProfile } from "@/lib/supabase";
+import { queryKeys } from "@/lib/query-keys";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
 
 export function AppShell({
   title,
@@ -23,47 +26,43 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<AppProfile | null>(null);
+  const supabase = getSupabaseBrowserClient();
 
-  useEffect(() => {
-    const supabase = getSupabaseBrowserClient();
-    let mounted = true;
-
-    async function loadProfile(userId: string | undefined) {
-      if (!userId) {
-        if (mounted) {
-          setProfile(null);
-        }
-        return;
-      }
+  const profileQuery = useQuery({
+    queryKey: queryKeys.profile(user?.id),
+    queryFn: async () => {
+      if (!user?.id) return null;
 
       const { data, error } = await supabase
         .from("profiles")
         .select("*")
-        .eq("id", userId)
+        .eq("id", user.id)
         .maybeSingle();
 
-      if (mounted) {
-        setProfile(error ? null : data);
-      }
-    }
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    enabled: !!user?.id,
+  });
+
+  useEffect(() => {
+    let mounted = true;
 
     async function initialize() {
       const { data } = await supabase.auth.getSession();
       if (!mounted) return;
 
       const sessionUser = data.session?.user ?? null;
+      queryClient.setQueryData(queryKeys.session, data.session);
       setUser(sessionUser);
       setReady(true);
 
       if (!sessionUser) {
         router.replace("/login");
-        return;
       }
-
-      await loadProfile(sessionUser.id);
     }
 
     void initialize();
@@ -71,13 +70,18 @@ export function AppShell({
     const { data: listener } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         const sessionUser = session?.user ?? null;
+        queryClient.setQueryData(queryKeys.session, session);
         setUser(sessionUser);
 
         if (!sessionUser) {
-          setProfile(null);
+          queryClient.removeQueries({ queryKey: queryKeys.profiles });
+          queryClient.removeQueries({ queryKey: queryKeys.payments });
+          queryClient.removeQueries({ queryKey: queryKeys.dashboard });
           router.replace("/login");
         } else {
-          void loadProfile(sessionUser.id);
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.profile(sessionUser.id),
+          });
         }
       },
     );
@@ -86,7 +90,7 @@ export function AppShell({
       mounted = false;
       listener.subscription.unsubscribe();
     };
-  }, [router]);
+  }, [queryClient, router, supabase]);
 
   if (!ready) {
     return (
@@ -99,6 +103,8 @@ export function AppShell({
   if (!user) {
     return null;
   }
+
+  const profile = profileQuery.data ?? null;
 
   return (
     <SidebarProvider>
@@ -118,7 +124,7 @@ export function AppShell({
             <Button
               variant="outline"
               size="sm"
-              render={<a href="/users" />}
+              render={<Link href="/users" />}
               nativeButton={false}
             >
               Admin

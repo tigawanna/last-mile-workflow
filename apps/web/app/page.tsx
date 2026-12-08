@@ -34,6 +34,8 @@ type DashboardData = {
   isAdmin: boolean;
 };
 
+type PaymentDashboard = Omit<DashboardData, "isAdmin">;
+
 export default function Home() {
   return (
     <AppShell title="Dashboard" description="Rent-payment intake and review">

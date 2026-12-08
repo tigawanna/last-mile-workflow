@@ -1,7 +1,5 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-
 import { AppShell } from "@/components/app-shell";
 import { UserManagement } from "@/components/user-management";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { getSupabaseBrowserClient, type AppProfile } from "@/lib/supabase";
+import { useCurrentProfile } from "@/hooks/use-current-profile";
 
 export default function SettingsPage() {
   return (
@@ -26,40 +24,7 @@ export default function SettingsPage() {
 }
 
 function SettingsContent() {
-  const [profile, setProfile] = useState<AppProfile | null>(null);
-  const [loading, setLoading] = useState(true);
-  const supabase = useMemo(() => getSupabaseBrowserClient(), []);
-
-  useEffect(() => {
-    let mounted = true;
-
-    async function loadProfile() {
-      const { data: userData } = await supabase.auth.getUser();
-      const userId = userData.user?.id;
-
-      if (!userId) {
-        if (mounted) setLoading(false);
-        return;
-      }
-
-      const { data } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", userId)
-        .maybeSingle();
-
-      if (mounted) {
-        setProfile(data);
-        setLoading(false);
-      }
-    }
-
-    void loadProfile();
-
-    return () => {
-      mounted = false;
-    };
-  }, [supabase]);
+  const { profile, isLoading } = useCurrentProfile();
 
   return (
     <div className="space-y-6">
@@ -71,7 +36,7 @@ function SettingsContent() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {loading ? (
+          {isLoading ? (
             <p className="text-sm text-muted-foreground">Loading profile…</p>
           ) : (
             <>
@@ -96,18 +61,7 @@ function SettingsContent() {
         </CardContent>
       </Card>
 
-      {profile?.role === "admin" && profile.is_active ? (
-        <UserManagement />
-      ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>Workspace settings</CardTitle>
-            <CardDescription>
-              An active admin can configure users, roles, and employee access.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      )}
+      <UserManagement />
     </div>
   );
 }

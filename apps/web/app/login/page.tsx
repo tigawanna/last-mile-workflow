@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { z } from "zod";
 
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -11,37 +11,35 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { useAppForm } from "@/lib/form";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+
+const loginFormSchema = z.object({
+  email: z.email("Enter a valid email.").trim(),
+  password: z.string().min(1, "Password is required."),
+});
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSubmitting(true);
-    setError(null);
+  const form = useAppForm({
+    defaultValues: { email: "", password: "" },
+    validators: { onChange: loginFormSchema },
+    onSubmit: async ({ value }) => {
+      setServerError(null);
+      const supabase = getSupabaseBrowserClient();
+      const { error } = await supabase.auth.signInWithPassword(value);
 
-    const supabase = getSupabaseBrowserClient();
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+      if (error) {
+        setServerError(error.message);
+        return;
+      }
 
-    if (signInError) {
-      setError(signInError.message);
-      setSubmitting(false);
-      return;
-    }
-
-    router.replace("/");
-    router.refresh();
-  }
+      router.replace("/");
+      router.refresh();
+    },
+  });
 
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
@@ -51,37 +49,45 @@ export default function LoginPage() {
           <CardDescription>Sign in to review rent payments.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form className="space-y-4" onSubmit={handleSubmit}>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </div>
-            {error ? (
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              void form.handleSubmit().catch(() => undefined);
+            }}
+          >
+            <form.AppField name="email">
+              {(field) => (
+                <field.TextField
+                  label="Email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                />
+              )}
+            </form.AppField>
+            <form.AppField name="password">
+              {(field) => (
+                <field.TextField
+                  label="Password"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                />
+              )}
+            </form.AppField>
+            {serverError ? (
               <p className="text-sm text-destructive" role="alert">
-                {error}
+                {serverError}
               </p>
             ) : null}
-            <Button className="w-full" type="submit" disabled={submitting}>
-              {submitting ? "Signing in…" : "Sign in"}
-            </Button>
+            <form.AppForm>
+              <form.SubscribeButton
+                label="Sign in"
+                submittingLabel="Signing in…"
+              />
+            </form.AppForm>
           </form>
         </CardContent>
       </Card>
