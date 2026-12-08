@@ -35,8 +35,10 @@ The easiest way to deploy your Next.js app is to use the [Vercel Platform](https
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
 
-
 ## SUPABASE
+
+### Local Supabase
+
 Local dev setup in `apps/web`
 
 ```sh
@@ -47,3 +49,17 @@ SUPABASE_EXPERIMENTAL_STACK=1 pnpm dlx supabase init --force
 
 pnpm supabase start
 ```
+
+### Review dashboard + database migrations
+
+Local development uses `.env`; copy `.env.example` if `.env` does not exist and fill in the local Supabase values. `SUPABASE_SECRET_KEY` is server-only and must never use a `NEXT_PUBLIC_` prefix or be exposed to browser code.
+
+```sh
+pnpm supabase start
+pnpm supabase db push
+pnpm supabase test db
+```
+
+Apply checkpointed migration `supabase/migrations/20261208121335_init_review_app.sql`. It creates `profiles`, `payments`, and `audit_log`; `profiles.role` supports `admin` + `employee`; active members can work with payments, and active admins manage users + roles + payment deletion. RLS policies are enforced in Supabase. Audit events are inserted by database triggers. Do not reset an existing local database unless you intend to discard its data.
+
+Bootstrap the first active admin in Supabase Auth + `profiles`, then sign in. Admins can create + manage additional admins + employees in **Settings** or **Users**.

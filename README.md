@@ -1,45 +1,55 @@
 # Last Mile Workflow
 
-A type-safe, portfolio-quality workspace for an **AI-assisted payment review pipeline**: incoming messages are converted into structured payment data, checked by durable automation, persisted, and reviewed by authorized staff in a dashboard.
+A type-safe, workspace for **rent-payment intake, verification, reconciliation, and review**: payment proof is converted into structured payment data, checked by durable automation, persisted with its source, confirmed by authorized staff, recorded against rent, and followed up with the tenant.
 
-This is a **local development portfolio project**, not a production deployment. It does not require a real Meta Business account, real payments, or production secrets. It demonstrates a pattern previously used in a client project.
+## Problem
+
+Property-management agents in Kenya collect rent on behalf of landlords. Tenants can pay at a bank, transfer money to a bank account, or use **M-Pesa Paybill**; they then forward proof, such as a banker’s transcript, bank receipt, transfer receipt, or **M-Pesa Paybill confirmation**, to an agent on WhatsApp.
+
+Today, agents print and re-key receipts, attach paper, file physical copies, find proof buried in chat, chase payments they never saw, correct spreadsheet mismatches, and verify rent payments manually. When **200 tenants pay at once**, work becomes slow and error-prone; paid tenants face frustration and repeated payment requests. Month-end reconciliation still requires matching **unique transaction IDs / references** against bank and Paybill records; payments missing from those records need tenant follow-up.
+
+## Production-proven pattern, simplified reconstruction
+
+At an earlier property-management workplace, I identified this rent-payment friction and pitched a similar workflow. After leaving, I later built a prototype, configured it for production, and it is now serving my former team well. This repository is a stripped-down reconstruction for recruiters and potential clients; confidential client configuration, data, and secrets are omitted.
+
+**Building something similar?** I build similar solutions. Reach out, and I can help organize a production implementation + configure it for your specific needs.
 
 ## What it builds
 
 ```text
-Tenant forwards payment message
+Tenant pays rent + forwards proof
         │
         ▼
-Meta / WhatsApp
-        │  verified webhook + optional media
+Meta / WhatsApp verified intake + optional media
+        │
         ▼
-Cloudflare Hono API
-        │  Workers AI extraction + typed decisions
+Cloudflare Hono API + Workers AI extraction
+        │
         ▼
 Cloudflare Workflows
-        │  durable steps, retries, batching, human approval
+        │  durable validation + retries + batching + human confirmation
         ▼
 Supabase
-        │  payment records, extracted fields, review state, media references
+        │  original receipt + extracted + corrected payment + rent + review + audit
         ▼
 Next.js dashboard
-        │  inspect original + extracted data, edit, approve, reject
+        │  inspect original + extracted data, edit, confirm, reject, retry
         ▼
-Durable downstream steps
+Rent ledger + audit + tenant confirmation + month-end reconciliation
 ```
 
 ## Core technologies
 
-- **[Next.js](https://nextjs.org/) + React + TypeScript** — review dashboard, route handlers, and server-side calls into Cloudflare.
-- **[Supabase](https://supabase.com/)** — Postgres, Auth, Storage, Row Level Security, and a JavaScript client; shared by Next.js and Cloudflare. Local Supabase setup lives in `apps/web`.
-- **[Cloudflare Workers](https://developers.cloudflare.com/workers/) + [Hono](https://hono.dev/)** — a lightweight API using Cloudflare bindings, REST endpoints, optional Hono RPC type sharing, and external API integrations.
-- **[Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/)** — inference through `env.AI`, without managing inference servers or model API keys.
-  - **[Clairic](https://developers.cloudflare.com/workers-ai/models/clairic/)** (`@cf/cloudflare/clairic`) — image input to typed, schema-shaped output with confidence information.
-  - **[Clef](https://developers.cloudflare.com/workers-ai/models/clef/)** (`@cf/cloudflare/clef`) — typed decisions and routing when the system must choose among allowed answers. Clef-flash is an optional lighter variant.
-- **[Cloudflare Workflows](https://developers.cloudflare.com/workflows/)** — durable, checkpointed multi-step execution; retries; sleeps; `step.do`, `step.sleep`, `step.waitForEvent`; human-in-the-loop pauses; failure recovery; scalable batched work. Compose with Cloudflare Queues when independent queueing or backpressure is needed.
-- **[Meta Business API](https://developers.facebook.com/docs/whatsapp)** — WhatsApp / Business Platform inbound webhooks, media, and outbound Graph API calls. Meta verification is independent of Supabase Auth; see [Architecture Decisions](docs/architecture-decisions.md).
-- **[Turborepo](https://turborepo.dev/) + [pnpm](https://pnpm.io/)** — shared monorepo workspace, cached tasks, reusable packages.
-- **TypeScript end to end** — no Python; shared schemas and types at application, workflow, database, and external API boundaries.
+- **[Next.js](https://nextjs.org/) + React + TypeScript** - review dashboard, route handlers, and server-side calls into Cloudflare.
+- **[Supabase](https://supabase.com/)** - Postgres, Auth, Storage, Row Level Security, and a JavaScript client; shared by Next.js and Cloudflare. Local Supabase setup lives in `apps/web`.
+- **[Cloudflare Workers](https://developers.cloudflare.com/workers/) + [Hono](https://hono.dev/)** - a lightweight API using Cloudflare bindings, REST endpoints, optional Hono RPC type sharing, and external API integrations.
+- **[Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/)** - inference through `env.AI`, without managing inference servers or model API keys.
+  - **[Clairic](https://developers.cloudflare.com/workers-ai/models/clairic/)** (`@cf/cloudflare/clairic`) - image input to typed, schema-shaped output with confidence information.
+  - **[Clef](https://developers.cloudflare.com/workers-ai/models/clef/)** (`@cf/cloudflare/clef`) - typed decisions and routing when the system must choose among allowed answers. Clef-flash is an optional lighter variant.
+- **[Cloudflare Workflows](https://developers.cloudflare.com/workflows/)** - durable, checkpointed multi-step execution; retries; sleeps; `step.do`, `step.sleep`, `step.waitForEvent`; human-in-the-loop pauses; failure recovery; scalable batched work. Compose with Cloudflare Queues when independent queueing or backpressure is needed.
+- **[Meta Business API](https://developers.facebook.com/docs/whatsapp)** - WhatsApp / Business Platform inbound webhooks, media, and outbound Graph API calls. Meta verification is independent of Supabase Auth; see [Architecture Decisions](docs/architecture-decisions.md).
+- **[Turborepo](https://turborepo.dev/) + [pnpm](https://pnpm.io/)** - shared monorepo workspace, cached tasks, reusable packages.
+- **TypeScript end to end** - no Python; shared schemas and types at application, workflow, database, and external API boundaries.
 
 ## Architecture boundaries
 
@@ -112,19 +122,21 @@ pnpm format     # Format Markdown and TypeScript
 
 ## Progress
 
+**Full checklist:** [`PLAN.md`](PLAN.md) contains the detailed phased implementation plan, technical contracts, verification checklists, reliability requirements, and project packaging checklist.
+
 Unchecked items are planned, in progress, or not yet implemented. When this project is finalized, remove the progress checklists; checked and unchecked scaffolding checkboxes can be dropped once the shipped project speaks for itself.
 
 ### Foundation
 
-- [ ] Set up dashboard with Supabase
+- [x] Set up dashboard with Supabase
 - [ ] Add shared payment, extraction, confidence, review, and workflow event schemas
 - [ ] Add payment review queue and detail views
 - [ ] Display original payment media alongside extracted fields
 - [ ] Add inline editing
 - [ ] Add approve, reject, and corrected-data review actions
 - [ ] Persist extracted data, review status, reviewer identity, and audit history
-- [ ] Add Supabase Auth for staff reviewers
-- [ ] Add Row Level Security policies for reviewer roles
+- [x] Add Supabase Auth for staff reviewers
+- [x] Add Row Level Security policies for reviewer roles
 - [ ] Connect Next.js to the Cloudflare API
 - [ ] Add local sample payments and recorded inbound payloads
 
@@ -144,11 +156,14 @@ Unchecked items are planned, in progress, or not yet implemented. When this proj
 - [ ] Add approval, rejection, correction, and rejected/failed compensation paths
 - [ ] Add batched processing, concurrency control, and backpressure
 - [ ] Add workflow progress reporting and observability
-- [ ] Send approved records to downstream systems only after review
+- [ ] Record confirmed payment against rent + update rent history + preserve original receipt + audit trail
+- [ ] Send tenant confirmation + new balance only after verified review
+- [ ] Support month-end reconciliation against bank + Paybill transaction IDs; flag missing payments for tenant follow-up
+- [ ] Handle batched payments + concurrent tenants + retries + duplicate suppression + no lost work
 
 ### Meta Business API
 
-Local portfolio scope: use recorded fixtures and a local stub; no real Meta Business registration, production webhook, production token, or payment processing is required. Meta's verification layer is documented in [Architecture Decisions](docs/architecture-decisions.md).
+Development can begin with recorded fixtures and local stubs. A live deployment adds real Meta Business registration, a verified public webhook URL, production-scoped API access, token rotation, payment-review policy, and monitoring. Meta's verification layer is documented in [Architecture Decisions](docs/architecture-decisions.md).
 
 - [ ] Create local Meta webhook fixtures for accepted, unauthorized, malformed, replayed, and media messages
 - [ ] Add GET webhook verification: `hub.mode=subscribe`, `hub.verify_token`, `hub.challenge`
@@ -162,7 +177,7 @@ Local portfolio scope: use recorded fixtures and a local stub; no real Meta Busi
 - [ ] Deduplicate inbound messages by provider message ID
 - [ ] Parse verified Meta payloads into shared payment schemas
 - [ ] Add inbound media download using `Authorization: Bearer <ACCESS_TOKEN>`
-- [ ] Keep access tokens as a local stub in this portfolio; use a production-scoped Meta System User token only for a real deployment
+- [ ] Verify local stubs + recorded payloads; configure a production-scoped Meta System User token + rotation for live deployment
 - [ ] Add outbound Graph API client for required Business API calls
 - [ ] Add contract tests for verification, raw-body signature checking, payload mapping, and retry safety
 - [ ] Document required environment variable **names**, never committed values
@@ -177,4 +192,4 @@ Local portfolio scope: use recorded fixtures and a local stub; no real Meta Busi
 
 ## Architecture Decisions
 
-See [`docs/architecture-decisions.md`](docs/architecture-decisions.md) for the two-layer authentication model, Meta verification mechanisms, Cloudflare AI / Workflows boundary, local-only scope, and durable execution constraints.
+See [`docs/architecture-decisions.md`](docs/architecture-decisions.md) for the two-layer authentication model, Meta verification mechanisms, Cloudflare AI / Workflows boundary, production-proven simplified scope, and durable execution constraints.

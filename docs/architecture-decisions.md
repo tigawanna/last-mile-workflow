@@ -1,8 +1,8 @@
 # Architecture Decisions
 
-Working decisions for **Last Mile Workflow**, a local-only portfolio project. These are design targets unless explicitly marked as already scaffolded; checkboxes in the root README track implementation.
+Working decisions for **Last Mile Workflow**, a simplified project reconstruction of a production-proven workflow. These are design targets unless explicitly marked as already scaffolded; checkboxes in the root README and `PLAN.md` track implementation.
 
-## ADR-0001 — Separate Meta authentication from staff authentication
+## ADR-0001: Separate Meta authentication from staff authentication
 
 **Status:** Accepted target architecture
 
@@ -54,7 +54,7 @@ Implement Meta verification in the Cloudflare Hono API / Workflow boundary. Impl
 
 ## Meta verification mechanisms
 
-### 1. Webhook subscription verification — GET
+### 1. Webhook subscription verification: GET
 
 When a webhook URL is configured, Meta sends a GET request containing:
 
@@ -68,7 +68,7 @@ The chosen secret (for example, `WHATSAPP_WEBHOOK_VERIFY_TOKEN`) is stored in en
 - **Mismatch:** respond with a `400`-level status.
 - **Purpose:** prove control of the endpoint; not ongoing message authentication.
 
-### 2. Incoming webhook authentication — POST `X-Hub-Signature-256`
+### 2. Incoming webhook authentication: POST `X-Hub-Signature-256`
 
 For incoming webhook POSTs, Meta supplies `X-Hub-Signature-256`. The header value contains a SHA-256 HMAC digest (normally rendered as `sha256=<hex-digest>`).
 
@@ -84,7 +84,7 @@ Implementation requirements:
 
 This check, not Supabase Auth, proves the inbound POST originated from Meta.
 
-### 3. Outbound calls and media — Bearer Token
+### 3. Outbound calls and media: Bearer Token
 
 Outbound Meta Graph API requests use:
 
@@ -94,9 +94,9 @@ Authorization: Bearer <ACCESS_TOKEN>
 
 For a real production integration, prefer a properly scoped **Meta System User access token** representing the business, rather than a short-lived user access token. Do not assume a token is permanent; configure rotation according to Meta requirements. Inbound media downloads require appropriate Meta media permissions and the same server-side Bearer authorization pattern.
 
-For this portfolio, outbound calls and media downloads can use a local stub or test-safe sample. No production token is required.
+Project testing can use a local stub + test-safe sample. Live deployment uses appropriate Meta media permissions and a production-scoped access token; outbound calls remain server-side.
 
-## ADR-0002 — Cloudflare Workers AI + Workflows, Hono API, Supabase data
+## ADR-0002: Cloudflare Workers AI + Workflows, Hono API, Supabase data
 
 **Status:** Accepted target architecture
 
@@ -112,8 +112,8 @@ extract → validate → persist → wait for review → finalize
 
 ### Models
 
-- **Clairic — `@cf/cloudflare/clairic`.** Convert image input into typed, schema-shaped output with confidence information. Validate output before persistence; confidence does not replace human review.
-- **Clef — `@cf/cloudflare/clef`.** Answer typed choices / decision questions with per-option probabilities when the application needs routing among allowed answers. Clef-flash is an optional lighter variant. Use it only when its output contract fits the decision; do not ask it to invent schema or irreversible actions.
+- **Clairic, `@cf/cloudflare/clairic`.** Convert image input into typed, schema-shaped output with confidence information. Validate output before persistence; confidence does not replace human review.
+- **Clef, `@cf/cloudflare/clef`.** Answer typed choices / decision questions with per-option probabilities when the application needs routing among allowed answers. Clef-flash is an optional lighter variant. Use it only when its output contract fits the decision; do not ask it to invent schema or irreversible actions.
 
 Shared TypeScript schemas (target: `packages/shared`, with runtime validation such as Zod) define extraction payloads, confidence, review events, API request/response shapes, and workflow events across Next.js, Cloudflare, and Supabase boundaries.
 
@@ -143,22 +143,32 @@ Design invariants:
 
 Next.js calls Cloudflare over typed REST or Hono RPC endpoints. Supabase JS can be used from Next.js and Cloudflare Workers. Supabase stores application data; original media can be stored in Supabase Storage. Reviewer access is checked both in the application and in RLS policies. Service-role credentials remain server-side only.
 
-## ADR-0003 — Local portfolio scope, not production payment processing
+## ADR-0003: Simplified reconstruction of a production-proven workflow
 
 **Status:** Accepted
 
 ### Context
 
-This repository is intended to demonstrate architecture and implementation quality, not to operate a real payment workflow. The project will not be production-deployed. A real Meta Business account, Meta webhook registration, production System User token, payment provider, or real payment data is not required.
+At an earlier property-management workplace in Kenya, I observed agents collecting rent for landlords while tenants paid through bank transfers, in-person bank payments, or M-Pesa Paybill and forwarded proof on WhatsApp. Agents printed + re-keyed receipts, attached paper, filed physical copies, chased payments they never saw, corrected spreadsheet mismatches, reconciled unique transaction IDs against bank + Paybill records, and contacted tenants when payment could not be verified. Simultaneous payments from 200 tenants + scattered chats made the process slow + error-prone. I identified this rent-payment friction, pitched a similar workflow, and after leaving built a prototype; I later configured it for production + helped my former team deploy it. The original full workflow is now serving them well. Confidential client configuration, customer data, production infrastructure details, and secrets are omitted from this project repository.
 
 ### Decision
 
-- Build against local Supabase and local fixtures.
-- Use recorded webhook payloads, safe sample payment data, local stubs, and contract tests.
-- Exercise GET verification and POST HMAC verification without relying on a live Meta account.
-- Keep all tokens, App Secrets, service-role keys, database credentials, and Cloudflare secrets out of committed files.
-- Do not send real payment instructions or process real payments.
+- Provide a **stripped-down, generalized, type-safe reconstruction** of the production pattern while preserving its important boundaries: verified Meta ingestion, Cloudflare AI + durable workflows, Supabase persistence + staff authorization, schema validation, human review, correction, retries, idempotency, audit history, and safe downstream finalization.
+- Keep this repository simpler than the original; allow teams to adapt shared contracts, reviewer policy, extraction fields, Meta event types, downstream integrations, deployment settings, and observability to their environment.
+- Use local Supabase, recorded webhook payloads, safe synthetic samples, local stubs, mocked external providers, and contract tests during development. Verify GET verification, raw-body POST HMAC verification, payload mapping, retry safety, workflow replay, human review, and recovery before production rollout.
 - Keep application code, schemas, orchestration, API integration, tests, and documentation **TypeScript**; no Python.
-- Preserve app-level instructions in nested READMEs; keep root README as the project overview and progress map.
+- Preserve app-level instructions in nested READMEs; keep root README as the project overview and progress map; keep `PLAN.md` as the detailed implementation checklist.
 
-Production-only work (real Meta Business registration, public webhook URL, production token rotation, deployed Supabase configuration, real payment compliance, and production observability) remains outside the portfolio's required scope but should not weaken the verification and review boundaries above.
+### Production rollout checklist
+
+A live deployment adds, without weakening the verification and review boundaries above:
+
+- Real Meta Business registration; verified public webhook URL; Meta App Secret; verify token; appropriately scoped Meta System User / access token; provider permissions; token rotation; production Graph API version; production tenant / phone-number configuration.
+- Production Supabase project; secrets; publishable key; server-only secret key; Auth reviewer roles; RLS; private Storage policies; backups; retention; migration testing; observability; rate limits.
+- Production Cloudflare Workers + Workflows + Workers AI configuration; secrets; bindings; limits; concurrency; retries; DLQ / recovery; logs / metrics; regional + data policies.
+- Verified downstream systems; stable idempotency keys; irreversible-action policy; explicit human approval; payment-provider / payment-processing integration only after separate validation, legal + payment-policy review, and explicit authorization.
+- Real customer + payment data minimization; access controls; retention; security review; production monitoring; incident recovery; compliance appropriate to the business.
+
+No tokens, App Secrets, service-role keys, database credentials, Cloudflare secrets, confidential client configuration, or real customer / payment data are committed to source control. Synthetic data is used for testing; production uses verified integrations + appropriate data governance.
+
+**Building a similar production workflow?** The implementer can adapt this pattern, implement the full integration, and configure it for your team's infrastructure + requirements. Reach out.
