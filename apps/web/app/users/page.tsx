@@ -3,10 +3,7 @@ import { UserManagement } from "@/components/user-management";
 
 export default function UsersPage() {
   return (
-    <AppShell
-      title="Users"
-      description="Admins, employees, roles, and active status"
-    >
+    <AppShell title="Users" description="Admins, employees, roles, and active status">
       <UserManagement />
     </AppShell>
   );

@@ -1,9 +1,6 @@
 import { ApiError, apiErrorResponse, requireAdmin } from "@/lib/api-auth";
 
-export async function DELETE(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { user, adminClient } = await requireAdmin(request);
     const { id } = await params;

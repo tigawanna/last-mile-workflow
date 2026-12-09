@@ -31,14 +31,7 @@ export function CreateUserForm({
       }}
     >
       <form.AppField name="email">
-        {(field) => (
-          <field.TextField
-            label="Email"
-            type="email"
-            required
-            autoComplete="email"
-          />
-        )}
+        {(field) => <field.TextField label="Email" type="email" required autoComplete="email" />}
       </form.AppField>
       <form.AppField name="password">
         {(field) => (
@@ -68,10 +61,7 @@ export function CreateUserForm({
       </form.AppField>
       <div className="md:col-span-2">
         <form.AppForm>
-          <form.SubscribeButton
-            label="Create user"
-            submittingLabel="Creating…"
-          />
+          <form.SubscribeButton label="Create user" submittingLabel="Creating…" />
         </form.AppForm>
       </div>
       <p className="text-sm text-muted-foreground md:col-span-2">

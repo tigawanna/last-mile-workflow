@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 
-const siteUrl = "https://lastmile.app"; 
+const siteUrl = "https://lastmile.app";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

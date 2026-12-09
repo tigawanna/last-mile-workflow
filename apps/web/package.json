@@ -1,13 +1,13 @@
 {
   "name": "web",
   "version": "0.1.0",
-  "type": "module",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev --port 7000",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint --max-warnings 0",
+    "lint": "vp lint",
     "check-types": "next typegen && tsc --noEmit"
   },
   "dependencies": {
@@ -39,13 +39,10 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@babel/preset-typescript": "8.0.1",
-    "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@types/node": "26.4.1",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.5",
-    "eslint": "10.9.1",
     "supabase": "^3.5.0",
     "typescript": "7.0.2"
   }

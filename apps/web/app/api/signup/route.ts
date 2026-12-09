@@ -22,24 +22,19 @@ export async function POST(request: Request) {
     }
 
     const email = body.email.trim().toLowerCase();
-    const fullName =
-      typeof body.full_name === "string" ? body.full_name.trim() : "";
+    const fullName = typeof body.full_name === "string" ? body.full_name.trim() : "";
     const adminClient = getSupabaseAdminClient();
 
-    const { data: created, error: createError } =
-      await adminClient.auth.admin.createUser({
-        email,
-        password: body.password,
-        email_confirm: true,
-        app_metadata: { role: "employee" },
-        user_metadata: { full_name: fullName },
-      });
+    const { data: created, error: createError } = await adminClient.auth.admin.createUser({
+      email,
+      password: body.password,
+      email_confirm: true,
+      app_metadata: { role: "employee" },
+      user_metadata: { full_name: fullName },
+    });
 
     if (createError || !created.user) {
-      throw new ApiError(
-        400,
-        createError?.message ?? "Unable to create auth user.",
-      );
+      throw new ApiError(400, createError?.message ?? "Unable to create auth user.");
     }
 
     const createdUser = created.user;
@@ -57,10 +52,7 @@ export async function POST(request: Request) {
       throw new ApiError(400, profileError.message);
     }
 
-    return Response.json(
-      { user: { id: createdUser.id, email } },
-      { status: 201 },
-    );
+    return Response.json({ user: { id: createdUser.id, email } }, { status: 201 });
   } catch (error) {
     return apiErrorResponse(error);
   }

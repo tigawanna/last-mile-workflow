@@ -5,13 +5,7 @@ import { FileTextIcon, ImageIcon } from "lucide-react";
 
 import { paymentMediaUrlQueryOptions } from "@/src/data-access-layer/payments/payments-query-options";
 
-export function PaymentMedia({
-  path,
-  label,
-}: {
-  path: string | null;
-  label: string;
-}) {
+export function PaymentMedia({ path, label }: { path: string | null; label: string }) {
   const source = path?.trim() || null;
   const directSource = source ? isDirectMediaSource(source) : false;
   const storagePath = source && !directSource ? source : null;
@@ -78,9 +72,6 @@ function isDirectMediaSource(value: string): boolean {
 function looksLikeImage(value: string): boolean {
   if (/^(data:image|blob:)/i.test(value)) return true;
   if (/^https?:/i.test(value))
-    return (
-      /\.(avif|gif|jpe?g|png|svg|webp)(\?|#|$)/i.test(value) ||
-      value.includes("supabase.co")
-    );
+    return /\.(avif|gif|jpe?g|png|svg|webp)(\?|#|$)/i.test(value) || value.includes("supabase.co");
   return true;
 }

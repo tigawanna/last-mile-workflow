@@ -3,9 +3,7 @@ import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { queryKeys } from "@/src/data-access-layer/query-keys";
 import { getSupabaseBrowserClient, type AppProfile } from "@/lib/supabase";
 
-export type ProfileUpdates = Partial<
-  Pick<AppProfile, "full_name" | "role" | "is_active">
->;
+export type ProfileUpdates = Partial<Pick<AppProfile, "full_name" | "role" | "is_active">>;
 
 export function profileQueryOptions(userId: string | null | undefined) {
   return queryOptions({
@@ -54,10 +52,7 @@ export const updateProfileMutationOptions = mutationOptions({
     updates: ProfileUpdates;
   }): Promise<void> => {
     const supabase = getSupabaseBrowserClient();
-    const { error } = await supabase
-      .from("profiles")
-      .update(updates)
-      .eq("id", userId);
+    const { error } = await supabase.from("profiles").update(updates).eq("id", userId);
     if (error) throw new Error(error.message);
   },
 });

@@ -21,17 +21,19 @@ export function useCurrentProfile(): {
   const profileQuery = useQuery(profileQueryOptions(userId));
   const profile = profileQuery.data ?? null;
 
+  let error: Error | null = null;
+  if (sessionQuery.error instanceof Error) {
+    error = sessionQuery.error;
+  } else if (profileQuery.error instanceof Error) {
+    error = profileQuery.error;
+  }
+
   return {
     user,
     userId,
     profile,
     isAdmin: profile?.role === "admin" && profile.is_active,
     isLoading: sessionQuery.isPending || (!!userId && profileQuery.isPending),
-    error:
-      sessionQuery.error instanceof Error
-        ? sessionQuery.error
-        : profileQuery.error instanceof Error
-          ? profileQuery.error
-          : null,
+    error,
   };
 }

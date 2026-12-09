@@ -38,9 +38,7 @@ export function DashboardSidebarUser({
   const signOut = useMutation(signOutMutationOptions);
   const name = profile?.full_name || email || "Signed in";
   const avatarLabel = name.slice(0, 2).toUpperCase();
-  const role = profile?.role
-    ? `${profile.role}${profile.is_active ? "" : " (inactive)"}`
-    : email;
+  const role = profile?.role ? `${profile.role}${profile.is_active ? "" : " (inactive)"}` : email;
 
   async function handleSignOut() {
     try {
@@ -67,9 +65,7 @@ export function DashboardSidebarUser({
             }
           >
             <Avatar className="size-6 shrink-0 rounded-lg">
-              <AvatarFallback className="rounded-lg">
-                {avatarLabel}
-              </AvatarFallback>
+              <AvatarFallback className="rounded-lg">{avatarLabel}</AvatarFallback>
             </Avatar>
             {isExpanded ? (
               <>
@@ -77,9 +73,7 @@ export function DashboardSidebarUser({
                   <span className="truncate font-medium">{name}</span>
                   <span className="truncate text-xs">{role ?? email}</span>
                   {email && profile?.full_name ? (
-                    <span className="truncate text-xs text-muted-foreground">
-                      {email}
-                    </span>
+                    <span className="truncate text-xs text-muted-foreground">{email}</span>
                   ) : null}
                 </div>
                 <ChevronsUpDownIcon className="ml-auto size-4" aria-hidden />
@@ -96,16 +90,12 @@ export function DashboardSidebarUser({
               <DropdownMenuLabel className="p-0 font-normal">
                 <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                   <Avatar className="size-8 rounded-lg">
-                    <AvatarFallback className="rounded-lg">
-                      {avatarLabel}
-                    </AvatarFallback>
+                    <AvatarFallback className="rounded-lg">{avatarLabel}</AvatarFallback>
                   </Avatar>
                   <div className="grid flex-1 text-left text-sm leading-tight">
                     <span className="truncate font-medium">{name}</span>
                     <span className="truncate text-xs">{email}</span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {role}
-                    </span>
+                    <span className="truncate text-xs text-muted-foreground">{role}</span>
                   </div>
                 </div>
               </DropdownMenuLabel>

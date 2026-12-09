@@ -16,8 +16,7 @@ queryClient.ensureQueryData(dashboardQueryOptions);
 ```ts
 const savePayment = useMutation({
   ...savePaymentMutationOptions,
-  onSuccess: () =>
-    queryClient.invalidateQueries({ queryKey: queryKeys.payments }),
+  onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.payments }),
 });
 
 savePayment.mutate({ id, values });

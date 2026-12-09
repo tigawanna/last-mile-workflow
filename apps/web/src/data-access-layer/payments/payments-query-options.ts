@@ -70,10 +70,7 @@ export const savePaymentMutationOptions = mutationOptions({
 
     if (id) {
       const updatePayload: PaymentUpdate = payload;
-      const { error } = await supabase
-        .from("payments")
-        .update(updatePayload)
-        .eq("id", id);
+      const { error } = await supabase.from("payments").update(updatePayload).eq("id", id);
       if (error) throw new Error(error.message);
       return;
     }
@@ -93,10 +90,7 @@ export const deletePaymentMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.payments, "delete"],
   mutationFn: async (paymentId: string): Promise<void> => {
     const supabase = getSupabaseBrowserClient();
-    const { error } = await supabase
-      .from("payments")
-      .delete()
-      .eq("id", paymentId);
+    const { error } = await supabase.from("payments").delete().eq("id", paymentId);
     if (error) throw new Error(error.message);
   },
 });
@@ -112,10 +106,7 @@ async function loadDashboard(): Promise<DashboardData> {
     ? supabase.from("profiles").select("role").eq("id", userId).maybeSingle()
     : Promise.resolve({ data: null, error: null });
 
-  const [dashboardResult, profileResult] = await Promise.all([
-    paymentDashboardQuery,
-    profileQuery,
-  ]);
+  const [dashboardResult, profileResult] = await Promise.all([paymentDashboardQuery, profileQuery]);
   if (dashboardResult.error) throw new Error(dashboardResult.error.message);
   if (profileResult.error) throw new Error(profileResult.error.message);
 

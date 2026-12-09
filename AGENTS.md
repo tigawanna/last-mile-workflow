@@ -8,3 +8,13 @@ Read `docs/README.md` inside that installed package first, then read the relevan
 
 This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": true` in the root `turbo.json` or `turbo.jsonc` to opt in; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
 <!-- END:turborepo-agent-rules -->
+
+## Verification
+
+- After working on a change, run `pnpm run lint` and `pnpm run check-types`.
+- Fix all lint, typecheck, formatting, test, and build failures relevant to the change. Run the full verification suite and make sure everything passes before committing.
+
+## Anti-slop
+
+- Load `.agents/skills/anti-slop` before writing or revising UI, copy, prompts, documentation, or generated content.
+- Prefer concrete, complete, project-specific work over templated filler, invented claims, placeholders, generic AI patterns, or hollow prose.

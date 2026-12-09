@@ -66,12 +66,12 @@ function Payments() {
   const editingPayment = editingId
     ? payments.find((payment) => payment.id === editingId)
     : undefined;
-  const errorMessage =
-    paymentsQuery.error instanceof Error
-      ? paymentsQuery.error.message
-      : deletePayment.error instanceof Error
-        ? deletePayment.error.message
-        : null;
+  let errorMessage: string | null = null;
+  if (paymentsQuery.error instanceof Error) {
+    errorMessage = paymentsQuery.error.message;
+  } else if (deletePayment.error instanceof Error) {
+    errorMessage = deletePayment.error.message;
+  }
 
   function startCreate() {
     savePayment.reset();
@@ -100,9 +100,7 @@ function Payments() {
   }
 
   async function removePayment(payment: Payment) {
-    const confirmed = window.confirm(
-      `Delete payment for ${payment.tenant_name}?`,
-    );
+    const confirmed = window.confirm(`Delete payment for ${payment.tenant_name}?`);
     if (!confirmed) return;
     try {
       await deletePayment.mutateAsync(payment.id);
@@ -136,11 +134,7 @@ function Payments() {
                 key={editingId ?? "create"}
                 title={editingId ? "Edit payment" : "Create payment"}
                 submitLabel={editingId ? "Save changes" : "Create payment"}
-                initialValues={
-                  editingPayment
-                    ? paymentToFormValues(editingPayment)
-                    : undefined
-                }
+                initialValues={editingPayment ? paymentToFormValues(editingPayment) : undefined}
                 onSubmit={submitPayment}
                 onCancel={cancelForm}
               />
@@ -154,14 +148,12 @@ function Payments() {
         <Card>
           <CardContent className="p-0">
             {paymentsQuery.isPending ? (
-              <p className="p-6 text-sm text-muted-foreground">
-                Loading payments…
-              </p>
-            ) : payments.length === 0 ? (
-              <p className="p-6 text-sm text-muted-foreground">
-                No payments received yet.
-              </p>
-            ) : (
+              <p className="p-6 text-sm text-muted-foreground">Loading payments…</p>
+            ) : null}
+            {!paymentsQuery.isPending && payments.length === 0 ? (
+              <p className="p-6 text-sm text-muted-foreground">No payments received yet.</p>
+            ) : null}
+            {!paymentsQuery.isPending && payments.length > 0 ? (
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -193,35 +185,21 @@ function Payments() {
                           {payment.id}
                         </code>
                       </TableCell>
-                      <TableCell className="font-medium">
-                        {payment.tenant_name}
-                      </TableCell>
+                      <TableCell className="font-medium">{payment.tenant_name}</TableCell>
                       <TableCell>
-                        {[payment.property_name, payment.unit]
-                          .filter(Boolean)
-                          .join(" / ") || "-"}
+                        {[payment.property_name, payment.unit].filter(Boolean).join(" / ") || "-"}
                       </TableCell>
                       <TableCell>
                         {payment.currency} {payment.amount.toFixed(2)}
                       </TableCell>
+                      <TableCell>{payment.payment_method.replaceAll("_", " ")}</TableCell>
+                      <TableCell>{payment.transaction_reference ?? "-"}</TableCell>
                       <TableCell>
-                        {payment.payment_method.replaceAll("_", " ")}
-                      </TableCell>
-                      <TableCell>
-                        {payment.transaction_reference ?? "-"}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="secondary">
-                          {payment.status.replaceAll("_", " ")}
-                        </Badge>
+                        <Badge variant="secondary">{payment.status.replaceAll("_", " ")}</Badge>
                       </TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => startEdit(payment)}
-                          >
+                          <Button variant="outline" size="sm" onClick={() => startEdit(payment)}>
                             <PencilIcon />
                             Edit
                           </Button>
@@ -241,7 +219,7 @@ function Payments() {
                   ))}
                 </TableBody>
               </Table>
-            )}
+            ) : null}
           </CardContent>
         </Card>
       </div>
@@ -267,12 +245,8 @@ function paymentToFormValues(payment: Payment): PaymentFormValues {
   };
 }
 
-function normalizePaymentMethod(
-  value: string,
-): PaymentFormValues["payment_method"] {
-  return paymentMethodValues.includes(
-    value as PaymentFormValues["payment_method"],
-  )
+function normalizePaymentMethod(value: string): PaymentFormValues["payment_method"] {
+  return paymentMethodValues.includes(value as PaymentFormValues["payment_method"])
     ? (value as PaymentFormValues["payment_method"])
     : "other";
 }

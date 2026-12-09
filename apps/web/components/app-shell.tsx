@@ -10,11 +10,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { profileQueryOptions } from "@/src/data-access-layer/profiles/profiles-query-options";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { queryKeys } from "@/src/data-access-layer/query-keys";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 
@@ -56,24 +52,22 @@ export function AppShell({
 
     void initialize();
 
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        const sessionUser = session?.user ?? null;
-        queryClient.setQueryData(queryKeys.session, session);
-        setUser(sessionUser);
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const sessionUser = session?.user ?? null;
+      queryClient.setQueryData(queryKeys.session, session);
+      setUser(sessionUser);
 
-        if (!sessionUser) {
-          queryClient.removeQueries({ queryKey: queryKeys.profiles });
-          queryClient.removeQueries({ queryKey: queryKeys.payments });
-          queryClient.removeQueries({ queryKey: queryKeys.dashboard });
-          router.replace("/login");
-        } else {
-          void queryClient.invalidateQueries({
-            queryKey: queryKeys.profile(sessionUser.id),
-          });
-        }
-      },
-    );
+      if (!sessionUser) {
+        queryClient.removeQueries({ queryKey: queryKeys.profiles });
+        queryClient.removeQueries({ queryKey: queryKeys.payments });
+        queryClient.removeQueries({ queryKey: queryKeys.dashboard });
+        router.replace("/login");
+      } else {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.profile(sessionUser.id),
+        });
+      }
+    });
 
     return () => {
       mounted = false;
@@ -96,10 +90,7 @@ export function AppShell({
   const profile = profileQuery.data ?? null;
 
   return (
-    <SidebarProvider
-      defaultOpen={false}
-      className="app-shell h-svh overflow-hidden"
-    >
+    <SidebarProvider defaultOpen={false} className="app-shell h-svh overflow-hidden">
       <AppSidebar profile={profile} email={user.email ?? null} />
       <SidebarInset className="min-h-0">
         <header className="bg-background sticky top-0 z-30 flex h-16 items-center justify-between gap-2 px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
@@ -109,9 +100,7 @@ export function AppShell({
             <div className="min-w-0">
               <h1 className="truncate text-base font-semibold">{title}</h1>
               {description ? (
-                <p className="truncate text-xs text-muted-foreground">
-                  {description}
-                </p>
+                <p className="truncate text-xs text-muted-foreground">{description}</p>
               ) : null}
             </div>
           </div>

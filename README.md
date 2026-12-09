@@ -81,7 +81,6 @@ Current workspace:
 apps/
 └── web/                    Next.js review application (`web`)
 packages/
-├── eslint-config/          Shared ESLint configuration (`@repo/eslint-config`)
 ├── typescript-config/      Shared TypeScript configuration (`@repo/typescript-config`)
 └── ui/                     Shared React components (`@repo/ui`)
 ```

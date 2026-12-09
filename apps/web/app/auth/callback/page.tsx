@@ -8,9 +8,7 @@ import { exchangeOAuthCodeMutationOptions } from "@/src/data-access-layer/auth/a
 
 export default function AuthCallbackPage() {
   const router = useRouter();
-  const exchangeCode = useMutation(
-    exchangeOAuthCodeMutationOptions,
-  ).mutateAsync;
+  const exchangeCode = useMutation(exchangeOAuthCodeMutationOptions).mutateAsync;
 
   useEffect(() => {
     let mounted = true;

@@ -6,13 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CreateUserForm } from "@/components/create-user-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -32,7 +26,7 @@ import {
   createUserMutationOptions,
   deleteUserMutationOptions,
 } from "@/src/data-access-layer/users/users-mutation-options";
-import type { AppProfile, AppRole } from "@/lib/supabase";
+import type { AppRole } from "@/lib/supabase";
 
 export function UserManagement() {
   const queryClient = useQueryClient();
@@ -64,16 +58,16 @@ export function UserManagement() {
   });
 
   const users = usersQuery.data ?? [];
-  const error =
-    usersQuery.error instanceof Error
-      ? usersQuery.error.message
-      : createUser.error instanceof Error
-        ? createUser.error.message
-        : updateUser.error instanceof Error
-          ? updateUser.error.message
-          : deleteUser.error instanceof Error
-            ? deleteUser.error.message
-            : null;
+  let error: string | null = null;
+  if (usersQuery.error instanceof Error) {
+    error = usersQuery.error.message;
+  } else if (createUser.error instanceof Error) {
+    error = createUser.error.message;
+  } else if (updateUser.error instanceof Error) {
+    error = updateUser.error.message;
+  } else if (deleteUser.error instanceof Error) {
+    error = deleteUser.error.message;
+  }
 
   function changeUser(id: string, updates: ProfileUpdates) {
     updateUser.mutate({ userId: id, updates });
@@ -92,9 +86,7 @@ export function UserManagement() {
   }
 
   if (profileLoading) {
-    return (
-      <p className="text-sm text-muted-foreground">Loading permissions…</p>
-    );
+    return <p className="text-sm text-muted-foreground">Loading permissions…</p>;
   }
 
   if (!isAdmin) {
@@ -102,9 +94,7 @@ export function UserManagement() {
       <Card>
         <CardHeader>
           <CardTitle>Settings</CardTitle>
-          <CardDescription>
-            Admin access is required to configure users and roles.
-          </CardDescription>
+          <CardDescription>Admin access is required to configure users and roles.</CardDescription>
         </CardHeader>
       </Card>
     );
@@ -121,9 +111,7 @@ export function UserManagement() {
         </CardHeader>
         <CardContent>
           <CreateUserForm
-            onSubmit={(values) =>
-              createUser.mutateAsync(values).then(() => undefined)
-            }
+            onSubmit={(values) => createUser.mutateAsync(values).then(() => undefined)}
           />
         </CardContent>
       </Card>
@@ -140,16 +128,16 @@ export function UserManagement() {
       <Card>
         <CardHeader>
           <CardTitle>Users and roles</CardTitle>
-          <CardDescription>
-            Configure admins, employees, and active status.
-          </CardDescription>
+          <CardDescription>Configure admins, employees, and active status.</CardDescription>
         </CardHeader>
         <CardContent className="p-0">
           {usersQuery.isPending ? (
             <p className="p-6 text-sm text-muted-foreground">Loading users…</p>
-          ) : users.length === 0 ? (
+          ) : null}
+          {!usersQuery.isPending && users.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">No users found.</p>
-          ) : (
+          ) : null}
+          {!usersQuery.isPending && users.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
@@ -164,15 +152,9 @@ export function UserManagement() {
                   <TableRow key={user.id}>
                     <TableCell>
                       <div className="space-y-1">
-                        <p className="font-medium">
-                          {user.full_name || user.email || user.id}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {user.email}
-                        </p>
-                        {user.id === userId ? (
-                          <Badge variant="outline">You</Badge>
-                        ) : null}
+                        <p className="font-medium">{user.full_name || user.email || user.id}</p>
+                        <p className="text-xs text-muted-foreground">{user.email}</p>
+                        {user.id === userId ? <Badge variant="outline">You</Badge> : null}
                       </div>
                     </TableCell>
                     <TableCell>
@@ -221,7 +203,7 @@ export function UserManagement() {
                 ))}
               </TableBody>
             </Table>
-          )}
+          ) : null}
         </CardContent>
       </Card>
     </div>

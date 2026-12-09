@@ -2,12 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  CreditCardIcon,
-  LayoutDashboardIcon,
-  SettingsIcon,
-  UsersIcon,
-} from "lucide-react";
+import { CreditCardIcon, LayoutDashboardIcon, SettingsIcon, UsersIcon } from "lucide-react";
 
 import { DashboardSidebarUser } from "@/components/dashboard-sidebar-user";
 import {
@@ -32,9 +27,7 @@ const primaryNavigation = [
   { href: "/payments", label: "Payments", icon: CreditCardIcon },
 ];
 
-const accountNavigation = [
-  { href: "/settings", label: "Settings", icon: SettingsIcon },
-];
+const accountNavigation = [{ href: "/settings", label: "Settings", icon: SettingsIcon }];
 const adminNavigation = [{ href: "/users", label: "Users", icon: UsersIcon }];
 
 export function AppSidebar({
@@ -63,9 +56,7 @@ export function AppSidebar({
               <SidebarMenuButton
                 isActive={isActive}
                 tooltip={item.label}
-                render={
-                  <Link href={item.href} onClick={() => setOpenMobile(false)} />
-                }
+                render={<Link href={item.href} onClick={() => setOpenMobile(false)} />}
               >
                 <Icon aria-hidden />
                 <span>{item.label}</span>
@@ -102,18 +93,14 @@ export function AppSidebar({
           <SidebarGroupLabel className="text-sm font-semibold tracking-wide">
             Menu
           </SidebarGroupLabel>
-          <SidebarGroupContent>
-            {renderLinks(primaryNavigation)}
-          </SidebarGroupContent>
+          <SidebarGroupContent>{renderLinks(primaryNavigation)}</SidebarGroupContent>
         </SidebarGroup>
 
         <SidebarGroup>
           <SidebarGroupLabel className="text-sm font-semibold tracking-wide">
             Account
           </SidebarGroupLabel>
-          <SidebarGroupContent>
-            {renderLinks(accountNavigation)}
-          </SidebarGroupContent>
+          <SidebarGroupContent>{renderLinks(accountNavigation)}</SidebarGroupContent>
         </SidebarGroup>
 
         {isAdmin ? (
@@ -121,9 +108,7 @@ export function AppSidebar({
             <SidebarGroupLabel className="text-sm font-semibold tracking-wide">
               Administration
             </SidebarGroupLabel>
-            <SidebarGroupContent>
-              {renderLinks(adminNavigation)}
-            </SidebarGroupContent>
+            <SidebarGroupContent>{renderLinks(adminNavigation)}</SidebarGroupContent>
           </SidebarGroup>
         ) : null}
       </SidebarContent>

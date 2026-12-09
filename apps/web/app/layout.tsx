@@ -6,7 +6,7 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 import { metadata, viewport } from "@/config/metadata";
 
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",

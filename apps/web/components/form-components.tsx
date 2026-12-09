@@ -71,9 +71,7 @@ export function TextField({
         maxLength={maxLength}
         minLength={minLength}
       />
-      {description ? (
-        <p className="text-xs text-muted-foreground">{description}</p>
-      ) : null}
+      {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
       {errors.length > 0 ? (
         <p className="text-sm text-destructive" role="alert">
           {errors.join(", ")}
@@ -132,9 +130,7 @@ export function PasswordField({
         required={required}
         minLength={minLength}
       />
-      {description ? (
-        <p className="text-xs text-muted-foreground">{description}</p>
-      ) : null}
+      {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
       {errors.length > 0 ? (
         <p className="text-sm text-destructive" role="alert">
           {errors.join(", ")}
@@ -171,9 +167,7 @@ export function NumberField({
         min={min}
         step={step}
       />
-      {description ? (
-        <p className="text-xs text-muted-foreground">{description}</p>
-      ) : null}
+      {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
       {errors.length > 0 ? (
         <p className="text-sm text-destructive" role="alert">
           {errors.join(", ")}
@@ -215,9 +209,7 @@ export function SelectField({
           </option>
         ))}
       </select>
-      {description ? (
-        <p className="text-xs text-muted-foreground">{description}</p>
-      ) : null}
+      {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
       {errors.length > 0 ? (
         <p className="text-sm text-destructive" role="alert">
           {errors.join(", ")}
@@ -227,11 +219,7 @@ export function SelectField({
   );
 }
 
-export function TextAreaField({
-  label,
-  required,
-  description,
-}: FieldWrapperProps) {
+export function TextAreaField({ label, required, description }: FieldWrapperProps) {
   const field = useFieldContext<string>();
   const errors = useVisibleErrors();
 
@@ -250,9 +238,7 @@ export function TextAreaField({
         onChange={(event) => field.handleChange(event.target.value)}
         required={required}
       />
-      {description ? (
-        <p className="text-xs text-muted-foreground">{description}</p>
-      ) : null}
+      {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
       {errors.length > 0 ? (
         <p className="text-sm text-destructive" role="alert">
           {errors.join(", ")}
@@ -278,9 +264,7 @@ export function CheckboxField({ label, description }: FieldWrapperProps) {
         />
         {label}
       </label>
-      {description ? (
-        <p className="text-xs text-muted-foreground">{description}</p>
-      ) : null}
+      {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
       {errors.length > 0 ? (
         <p className="text-sm text-destructive" role="alert">
           {errors.join(", ")}

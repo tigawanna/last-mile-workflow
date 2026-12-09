@@ -40,7 +40,7 @@ Property-management agents in Kenya collect rent on behalf of landlords. Tenants
 - [x] Document Cloudflare Workers AI + Workflows + Hono + Supabase boundaries, model choices, durable execution, idempotency, and production-proven project scope.
 - [x] Confirm Clairic and Clef model names / IDs against current Cloudflare Workers AI documentation.
 - [x] Preserve app-level instructions in nested READMEs, including `apps/web/README.md`.
-- [x] Format changed Markdown with Prettier.
+- [x] Format changed Markdown.
 - [x] Run `git diff --check`.
 
 ## Recommended first vertical slice
@@ -814,7 +814,7 @@ Add repository test scripts if missing; run root `turbo` tasks for apps + packag
 - [ ] `pnpm check-types`
 - [ ] `pnpm lint`
 - [ ] `pnpm build`
-- [ ] `pnpm format` or Prettier check
+- [ ] `pnpm format` or `vp fmt --check`
 - [ ] `pnpm test` / `turbo run test`
 - [ ] Shared schema tests
 - [ ] Hono API tests

@@ -24,10 +24,7 @@ export const paymentFormSchema = z.object({
   tenant_phone: z.string().trim().max(50),
   property_name: z.string().trim().max(200),
   unit: z.string().trim().max(100),
-  amount: z
-    .number("Amount must be a number.")
-    .finite()
-    .nonnegative("Amount cannot be negative."),
+  amount: z.number("Amount must be a number.").finite().nonnegative("Amount cannot be negative."),
   currency: z
     .string()
     .trim()

@@ -7,13 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AppShell } from "@/components/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -23,10 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  dashboardQueryOptions,
-  type DashboardData,
-} from "@/src/data-access-layer/payments/payments-query-options";
+import { dashboardQueryOptions } from "@/src/data-access-layer/payments/payments-query-options";
 import type { Payment } from "@/lib/supabase";
 
 export default function Home() {
@@ -42,8 +33,7 @@ function Dashboard() {
 
   const data = dashboardQuery.data;
   const loading = dashboardQuery.isPending;
-  const error =
-    dashboardQuery.error instanceof Error ? dashboardQuery.error.message : null;
+  const error = dashboardQuery.error instanceof Error ? dashboardQuery.error.message : null;
 
   return (
     <div className="space-y-6">
@@ -111,55 +101,55 @@ function Dashboard() {
           <CardDescription>Latest records across the workspace</CardDescription>
         </CardHeader>
         <CardContent>
-          {loading ? (
-            <div className="space-y-2">
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-8 w-full" />
-            </div>
-          ) : !data?.recentPayments.length ? (
-            <p className="text-sm text-muted-foreground">
-              No payments received yet.
-            </p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Tenant</TableHead>
-                  <TableHead>Property</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Method</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.recentPayments.map((payment) => (
-                  <TableRow key={payment.id}>
-                    <TableCell className="font-medium">
-                      {payment.tenant_name}
-                    </TableCell>
-                    <TableCell>
-                      {payment.property_name ?? payment.unit ?? "-"}
-                    </TableCell>
-                    <TableCell>
-                      {payment.currency} {payment.amount.toFixed(2)}
-                    </TableCell>
-                    <TableCell>
-                      {payment.payment_method.replaceAll("_", " ")}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary">
-                        {payment.status.replaceAll("_", " ")}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+          <RecentPayments loading={loading} payments={data?.recentPayments ?? []} />
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function RecentPayments({ loading, payments }: { loading: boolean; payments: Payment[] }) {
+  if (loading) {
+    return (
+      <div className="space-y-2">
+        <Skeleton className="h-8 w-full" />
+        <Skeleton className="h-8 w-full" />
+        <Skeleton className="h-8 w-full" />
+      </div>
+    );
+  }
+
+  if (payments.length === 0) {
+    return <p className="text-sm text-muted-foreground">No payments received yet.</p>;
+  }
+
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Tenant</TableHead>
+          <TableHead>Property</TableHead>
+          <TableHead>Amount</TableHead>
+          <TableHead>Method</TableHead>
+          <TableHead>Status</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {payments.map((payment) => (
+          <TableRow key={payment.id}>
+            <TableCell className="font-medium">{payment.tenant_name}</TableCell>
+            <TableCell>{payment.property_name ?? payment.unit ?? "-"}</TableCell>
+            <TableCell>
+              {payment.currency} {payment.amount.toFixed(2)}
+            </TableCell>
+            <TableCell>{payment.payment_method.replaceAll("_", " ")}</TableCell>
+            <TableCell>
+              <Badge variant="secondary">{payment.status.replaceAll("_", " ")}</Badge>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }
 
@@ -227,17 +217,11 @@ function LinkCard({
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
-        <Button
-          variant="outline"
-          render={<Link href={href} />}
-          nativeButton={false}
-        >
+        <Button variant="outline" render={<Link href={href} />} nativeButton={false}>
           Open
         </Button>
         {adminOnly ? (
-          <p className="mt-2 text-xs text-muted-foreground">
-            Admin access required
-          </p>
+          <p className="mt-2 text-xs text-muted-foreground">Admin access required</p>
         ) : null}
       </CardContent>
     </Card>

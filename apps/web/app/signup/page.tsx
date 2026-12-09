@@ -22,9 +22,7 @@ const signupFormSchema = z
     last_name: z.string().trim().min(1, "Last name is required"),
     email: z.email("Invalid email address").trim(),
     password: z.string().min(8, "Password must be at least 8 characters"),
-    password_confirm: z
-      .string()
-      .min(8, "Password must be at least 8 characters"),
+    password_confirm: z.string().min(8, "Password must be at least 8 characters"),
   })
   .refine((value) => value.password === value.password_confirm, {
     message: "Passwords don't match",
@@ -66,9 +64,7 @@ export default function SignupPage() {
         router.replace("/");
         router.refresh();
       } catch (error) {
-        setServerError(
-          error instanceof Error ? error.message : "Unable to create account.",
-        );
+        setServerError(error instanceof Error ? error.message : "Unable to create account.");
       }
     },
   });
@@ -80,9 +76,7 @@ export default function SignupPage() {
     try {
       await signInWithOAuth.mutateAsync(provider);
     } catch (error) {
-      setServerError(
-        error instanceof Error ? error.message : "Unable to start OAuth.",
-      );
+      setServerError(error instanceof Error ? error.message : "Unable to start OAuth.");
       setOauthPending(null);
     }
   }
@@ -177,10 +171,7 @@ export default function SignupPage() {
 
         <form.AppForm>
           <div className="[&_button]:w-full">
-            <form.SubscribeButton
-              label="Create an account"
-              submittingLabel="Creating account…"
-            />
+            <form.SubscribeButton label="Create an account" submittingLabel="Creating account…" />
           </div>
         </form.AppForm>
       </form>

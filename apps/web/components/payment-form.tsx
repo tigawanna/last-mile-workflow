@@ -2,11 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { useAppForm } from "@/lib/form";
-import {
-  emptyPaymentForm,
-  paymentFormSchema,
-  type PaymentFormValues,
-} from "@/lib/payment-form";
+import { emptyPaymentForm, paymentFormSchema, type PaymentFormValues } from "@/lib/payment-form";
 import { paymentMethods, paymentStatuses } from "@/lib/supabase";
 
 export function PaymentForm({
@@ -53,28 +49,17 @@ export function PaymentForm({
           {(field) => <field.TextField label="Tenant name" required />}
         </form.AppField>
         <form.AppField name="tenant_phone">
-          {(field) => (
-            <field.TextField label="Tenant phone" autoComplete="tel" />
-          )}
+          {(field) => <field.TextField label="Tenant phone" autoComplete="tel" />}
         </form.AppField>
         <form.AppField name="property_name">
           {(field) => <field.TextField label="Property" />}
         </form.AppField>
-        <form.AppField name="unit">
-          {(field) => <field.TextField label="Unit" />}
-        </form.AppField>
+        <form.AppField name="unit">{(field) => <field.TextField label="Unit" />}</form.AppField>
         <form.AppField name="amount">
           {(field) => <field.NumberField label="Amount" required min={0} />}
         </form.AppField>
         <form.AppField name="currency">
-          {(field) => (
-            <field.TextField
-              label="Currency"
-              required
-              maxLength={3}
-              minLength={3}
-            />
-          )}
+          {(field) => <field.TextField label="Currency" required maxLength={3} minLength={3} />}
         </form.AppField>
         <form.AppField name="payment_method">
           {(field) => (
@@ -104,9 +89,7 @@ export function PaymentForm({
           {(field) => <field.TextField label="Transaction reference" />}
         </form.AppField>
         <form.AppField name="payment_date">
-          {(field) => (
-            <field.TextField label="Payment date" type="date" required />
-          )}
+          {(field) => <field.TextField label="Payment date" type="date" required />}
         </form.AppField>
         <form.AppField name="rent_period">
           {(field) => <field.TextField label="Rent period" type="date" />}
@@ -123,9 +106,7 @@ export function PaymentForm({
         )}
       </form.AppField>
 
-      <form.AppField name="notes">
-        {(field) => <field.TextAreaField label="Notes" />}
-      </form.AppField>
+      <form.AppField name="notes">{(field) => <field.TextAreaField label="Notes" />}</form.AppField>
 
       <form.AppForm>
         <div className="flex justify-end gap-2">

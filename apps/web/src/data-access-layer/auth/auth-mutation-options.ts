@@ -50,9 +50,7 @@ export const signInWithOAuthMutationOptions = mutationOptions({
 
 export const createAccountMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.session, "create-account"],
-  mutationFn: async (
-    input: CreateAccountInput,
-  ): Promise<CreateAccountResult> => {
+  mutationFn: async (input: CreateAccountInput): Promise<CreateAccountResult> => {
     const response = await fetch("/api/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -63,8 +61,7 @@ export const createAccountMutationOptions = mutationOptions({
       error?: string;
       user?: CreateAccountResult["user"];
     };
-    if (!response.ok || !result.user)
-      throw new Error(result.error ?? "Unable to create account.");
+    if (!response.ok || !result.user) throw new Error(result.error ?? "Unable to create account.");
     return { user: result.user };
   },
 });

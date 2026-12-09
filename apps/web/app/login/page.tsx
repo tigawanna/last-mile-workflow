@@ -51,9 +51,7 @@ export default function LoginPage() {
     try {
       await signInWithOAuth.mutateAsync(provider);
     } catch (error) {
-      setServerError(
-        error instanceof Error ? error.message : "Unable to start OAuth.",
-      );
+      setServerError(error instanceof Error ? error.message : "Unable to start OAuth.");
       setOauthPending(null);
     }
   }
@@ -114,18 +112,13 @@ export default function LoginPage() {
 
         <form.AppForm>
           <div className="[&_button]:w-full">
-            <form.SubscribeButton
-              label="Sign in"
-              submittingLabel="Signing in…"
-            />
+            <form.SubscribeButton label="Sign in" submittingLabel="Signing in…" />
           </div>
         </form.AppForm>
       </form>
 
       <p className="mt-8 text-center text-sm">
-        <span className="text-muted-foreground">
-          Don&apos;t have an account?{" "}
-        </span>
+        <span className="text-muted-foreground">Don&apos;t have an account? </span>
         <Link
           href="/signup"
           className="font-semibold text-primary underline-offset-4 hover:underline"
