@@ -2,11 +2,11 @@
   "name": "last-mile-workflow",
   "private": true,
   "scripts": {
-    "build": "turbo run build && pnpm --dir workflow run build",
-    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "dev": "node scripts/start-supabase.mjs && turbo run dev",
     "lint": "vp lint --deny-warnings",
     "format": "vp fmt",
-    "check-types": "turbo run check-types && pnpm --dir workflow run typecheck",
+    "check-types": "turbo run check-types",
     "test": "vp test",
     "prepare": "vp config"
   },

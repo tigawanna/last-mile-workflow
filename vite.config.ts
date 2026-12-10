@@ -27,10 +27,6 @@ export default defineConfig({
         files: ["apps/web/lib/database.types.ts"],
         rules: { "typescript/no-redundant-type-constituents": "off" },
       },
-      {
-        files: ["workflow/vite.config.ts"],
-        rules: { "vite-plus/prefer-vite-plus-imports": "off" },
-      },
     ],
   },
 });

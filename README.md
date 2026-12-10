@@ -114,12 +114,14 @@ pnpm --filter web dev
 The web app runs on port `7000`. Root scripts are:
 
 ```sh
-pnpm dev        # Start apps and packages in development mode
+pnpm dev        # Start local Supabase + apps + packages in development mode
 pnpm build      # Build everything
 pnpm lint       # Lint everything
 pnpm check-types
 pnpm format     # Format Markdown and TypeScript
 ```
+
+`pnpm dev` requires Docker + the local Supabase CLI in `apps/web`. Supabase remains running after the apps stop. To run apps only, use `pnpm exec turbo run dev`.
 
 ## Progress
 
