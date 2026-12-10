@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "turbo run build",
-    "dev": "node scripts/start-supabase.mjs && turbo run dev",
+    "dev": "turbo run dev",
     "lint": "vp lint --deny-warnings",
     "format": "vp fmt",
     "check-types": "turbo run check-types",
@@ -11,6 +11,7 @@
     "prepare": "vp config"
   },
   "devDependencies": {
+    "@types/node": "26.4.1",
     "turbo": "^2.11.14",
     "typescript": "7.0.2",
     "vite-plus": "catalog:"

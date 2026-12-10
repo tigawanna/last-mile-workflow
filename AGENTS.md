@@ -12,6 +12,7 @@ This block is written and re-added by `turbo` before repository-scoped commands 
 ## Verification
 
 - After working on a change, run `pnpm run lint` and `pnpm run check-types`.
+- Before finishing, run `pnpm run check-types`, then `vp check`. `vp check` checks lint and formatting; formatting issues can be auto-fixed with `vp check --fix`.
 - Fix all lint, typecheck, formatting, test, and build failures relevant to the change. Run the full verification suite and make sure everything passes before committing.
 
 ## Anti-slop

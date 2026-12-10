@@ -1,0 +1,13 @@
+{
+  "name": "@repo/supabase",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node ../../scripts/start-supabase.ts && node src/seed.ts",
+    "seed": "node src/seed.ts",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0"
+  }
+}
