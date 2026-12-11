@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CreditCardIcon, LayoutDashboardIcon, SettingsIcon, UsersIcon } from "lucide-react";
+import {
+  LayoutDashboardIcon,
+  ReceiptTextIcon,
+  SettingsIcon,
+  UsersIcon,
+  WalletCardsIcon,
+  type LucideIcon,
+} from "lucide-react";
 
 import { DashboardSidebarUser } from "@/components/dashboard-sidebar-user";
 import {
@@ -19,16 +26,30 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { cn } from "@/lib/utils";
 import type { AppProfile } from "@/lib/supabase";
 
-const primaryNavigation = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboardIcon },
-  { href: "/payments", label: "Payments", icon: CreditCardIcon },
+type NavigationItem = { href: string; label: string; icon: LucideIcon };
+
+const workspaceNavigation: NavigationItem[] = [
+  { href: "/", label: "Overview", icon: LayoutDashboardIcon },
+  { href: "/payments", label: "Payments", icon: ReceiptTextIcon },
 ];
 
-const accountNavigation = [{ href: "/settings", label: "Settings", icon: SettingsIcon }];
-const adminNavigation = [{ href: "/users", label: "Users", icon: UsersIcon }];
+const adminNavigation: NavigationItem[] = [{ href: "/users", label: "Staff", icon: UsersIcon }];
+
+const accountNavigation: NavigationItem[] = [
+  { href: "/settings", label: "Settings", icon: SettingsIcon },
+];
+
+const allNavigation = [...workspaceNavigation, ...adminNavigation, ...accountNavigation];
+
+function isActivePath(pathname: string, href: string): boolean {
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function navigationLabel(pathname: string): string {
+  return allNavigation.find((item) => isActivePath(pathname, item.href))?.label ?? "Workspace";
+}
 
 export function AppSidebar({
   profile,
@@ -38,82 +59,69 @@ export function AppSidebar({
   email: string | null;
 }) {
   const pathname = usePathname();
-  const { open, setOpenMobile } = useSidebar();
+  const { setOpenMobile } = useSidebar();
   const isAdmin = profile?.role === "admin" && profile.is_active;
 
-  function renderLinks(items: typeof primaryNavigation) {
+  function renderLinks(items: NavigationItem[]) {
     return (
       <SidebarMenu>
-        {items.map((item) => {
-          const Icon = item.icon;
-          const isActive =
-            item.href === "/"
-              ? pathname === "/"
-              : pathname === item.href || pathname.startsWith(`${item.href}/`);
-
-          return (
-            <SidebarMenuItem key={item.href}>
-              <SidebarMenuButton
-                isActive={isActive}
-                tooltip={item.label}
-                render={<Link href={item.href} onClick={() => setOpenMobile(false)} />}
-              >
-                <Icon aria-hidden />
-                <span>{item.label}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          );
-        })}
+        {items.map((item) => (
+          <SidebarMenuItem key={item.href}>
+            <SidebarMenuButton
+              isActive={isActivePath(pathname, item.href)}
+              tooltip={item.label}
+              render={<Link href={item.href} onClick={() => setOpenMobile(false)} />}
+            >
+              <item.icon aria-hidden />
+              <span>{item.label}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        ))}
       </SidebarMenu>
     );
   }
 
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader className="bg-primary/10">
+    <Sidebar collapsible="icon" variant="inset">
+      <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <Link
-              href="/"
-              onClick={() => setOpenMobile(false)}
-              className="flex cursor-pointer items-center justify-center rounded-sm hover:text-primary/5"
+            <SidebarMenuButton
+              size="lg"
+              tooltip="Last Mile Workflow"
+              render={<Link href="/" onClick={() => setOpenMobile(false)} />}
             >
-              <CreditCardIcon
-                className={cn("text-primary", open ? "h-20 w-full" : "size-8")}
-                aria-hidden
-              />
-              <span className="sr-only">Last Mile Workflow</span>
-            </Link>
+              <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <WalletCardsIcon className="size-4" aria-hidden />
+              </span>
+              <span className="grid flex-1 text-left text-sm leading-tight">
+                <span className="truncate font-semibold">Last Mile Workflow</span>
+                <span className="truncate text-xs text-muted-foreground">Rent payment review</span>
+              </span>
+            </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent className="bg-primary/10">
+      <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel className="text-sm font-semibold tracking-wide">
-            Menu
-          </SidebarGroupLabel>
-          <SidebarGroupContent>{renderLinks(primaryNavigation)}</SidebarGroupContent>
-        </SidebarGroup>
-
-        <SidebarGroup>
-          <SidebarGroupLabel className="text-sm font-semibold tracking-wide">
-            Account
-          </SidebarGroupLabel>
-          <SidebarGroupContent>{renderLinks(accountNavigation)}</SidebarGroupContent>
+          <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+          <SidebarGroupContent>{renderLinks(workspaceNavigation)}</SidebarGroupContent>
         </SidebarGroup>
 
         {isAdmin ? (
           <SidebarGroup>
-            <SidebarGroupLabel className="text-sm font-semibold tracking-wide">
-              Administration
-            </SidebarGroupLabel>
+            <SidebarGroupLabel>Administration</SidebarGroupLabel>
             <SidebarGroupContent>{renderLinks(adminNavigation)}</SidebarGroupContent>
           </SidebarGroup>
         ) : null}
+
+        <SidebarGroup className="mt-auto">
+          <SidebarGroupContent>{renderLinks(accountNavigation)}</SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="gap-3 bg-primary/15 pb-3">
+      <SidebarFooter>
         <DashboardSidebarUser profile={profile} email={email} />
       </SidebarFooter>
       <SidebarRail />

@@ -1,11 +1,13 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 
 import type { PaymentFormValues } from "@/lib/payment-form";
+import { paymentViewStatuses, periodStart, type Period } from "@/lib/payment-views";
 import { queryKeys } from "@/src/data-access-layer/query-keys";
 import {
   getSupabaseBrowserClient,
   type Payment,
   type PaymentInsert,
+  type PaymentStatus,
   type PaymentUpdate,
 } from "@/lib/supabase";
 
@@ -14,30 +16,47 @@ export type SavePaymentInput = {
   values: PaymentFormValues;
 };
 
-export type PaymentDashboard = {
-  paymentsReceived: number;
-  needsReview: number;
-  approved: number;
-  recentPayments: Payment[];
+export type PaymentFilters = {
+  period: Period;
+  method: string;
+  tenantPhone: string | null;
+  limit?: number;
 };
 
-export type DashboardData = PaymentDashboard & { isAdmin: boolean };
+export type PaymentSummary = {
+  captured: number;
+  verified: number;
+  unverified: number;
+  disputed: number;
+  rejected: number;
+};
+
+export type SetPaymentStatusInput = {
+  id: string;
+  status: PaymentStatus;
+};
 
 export const PAYMENT_PROOF_BUCKET = "payment-proof";
 
-export const paymentsQueryOptions = queryOptions({
-  queryKey: queryKeys.payments,
-  queryFn: async (): Promise<Payment[]> => {
-    const supabase = getSupabaseBrowserClient();
-    const { data, error } = await supabase
-      .from("payments")
-      .select("*")
-      .order("created_at", { ascending: false });
+export function paymentsQueryOptions(filters: PaymentFilters) {
+  return queryOptions({
+    queryKey: [...queryKeys.payments, "list", filters],
+    queryFn: async (): Promise<Payment[]> => {
+      const supabase = getSupabaseBrowserClient();
+      let query = supabase.from("payments").select("*").order("created_at", { ascending: false });
 
-    if (error) throw new Error(error.message);
-    return data ?? [];
-  },
-});
+      const since = periodStart(filters.period);
+      if (since) query = query.gte("created_at", since.toISOString());
+      if (filters.method !== "all") query = query.eq("payment_method", filters.method);
+      if (filters.tenantPhone) query = query.eq("tenant_phone", filters.tenantPhone);
+      if (filters.limit) query = query.limit(filters.limit);
+
+      const { data, error } = await query;
+      if (error) throw new Error(error.message);
+      return data ?? [];
+    },
+  });
+}
 
 export function paymentMediaUrlQueryOptions(path: string | null | undefined) {
   return queryOptions({
@@ -57,10 +76,12 @@ export function paymentMediaUrlQueryOptions(path: string | null | undefined) {
   });
 }
 
-export const dashboardQueryOptions = queryOptions({
-  queryKey: queryKeys.dashboard,
-  queryFn: loadDashboard,
-});
+export function paymentSummaryQueryOptions(period: Period) {
+  return queryOptions({
+    queryKey: [...queryKeys.dashboard, "summary", period],
+    queryFn: () => loadPaymentSummary(period),
+  });
+}
 
 export const savePaymentMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.payments, "save"],
@@ -95,29 +116,53 @@ export const deletePaymentMutationOptions = mutationOptions({
   },
 });
 
-async function loadDashboard(): Promise<DashboardData> {
+export const setPaymentStatusMutationOptions = mutationOptions({
+  mutationKey: [...queryKeys.payments, "set-status"],
+  mutationFn: async ({ id, status }: SetPaymentStatusInput): Promise<void> => {
+    const supabase = getSupabaseBrowserClient();
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError) throw new Error(userError.message);
+
+    const { error } = await supabase
+      .from("payments")
+      .update({
+        status,
+        reviewed_by: userData.user?.id ?? null,
+        reviewed_at: new Date().toISOString(),
+      })
+      .eq("id", id);
+    if (error) throw new Error(error.message);
+  },
+});
+
+async function loadPaymentSummary(period: Period): Promise<PaymentSummary> {
   const supabase = getSupabaseBrowserClient();
-  const { data: userData, error: userError } = await supabase.auth.getUser();
-  if (userError) throw new Error(userError.message);
-  const userId = userData.user?.id;
+  const since = periodStart(period)?.toISOString() ?? null;
 
-  const paymentDashboardQuery = supabase.rpc("get_payment_dashboard");
-  const profileQuery = userId
-    ? supabase.from("profiles").select("role").eq("id", userId).maybeSingle()
-    : Promise.resolve({ data: null, error: null });
+  function countWhere(statuses: PaymentStatus[] | null) {
+    let query = supabase.from("payments").select("id", { count: "exact", head: true });
+    if (since) query = query.gte("created_at", since);
+    if (statuses) query = query.in("status", statuses);
+    return query;
+  }
 
-  const [dashboardResult, profileResult] = await Promise.all([paymentDashboardQuery, profileQuery]);
-  if (dashboardResult.error) throw new Error(dashboardResult.error.message);
-  if (profileResult.error) throw new Error(profileResult.error.message);
+  const results = await Promise.all([
+    countWhere(null),
+    countWhere(paymentViewStatuses.verified),
+    countWhere(paymentViewStatuses.unverified),
+    countWhere(paymentViewStatuses.disputed),
+    countWhere(paymentViewStatuses.rejected),
+  ]);
+  const failed = results.find((result) => result.error);
+  if (failed?.error) throw new Error(failed.error.message);
 
-  const paymentDashboard = dashboardResult.data as PaymentDashboard | null;
-
+  const [captured, verified, unverified, disputed, rejected] = results;
   return {
-    paymentsReceived: paymentDashboard?.paymentsReceived ?? 0,
-    needsReview: paymentDashboard?.needsReview ?? 0,
-    approved: paymentDashboard?.approved ?? 0,
-    recentPayments: paymentDashboard?.recentPayments ?? [],
-    isAdmin: profileResult.data?.role === "admin",
+    captured: captured.count ?? 0,
+    verified: verified.count ?? 0,
+    unverified: unverified.count ?? 0,
+    disputed: disputed.count ?? 0,
+    rejected: rejected.count ?? 0,
   };
 }
 

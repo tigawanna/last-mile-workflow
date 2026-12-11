@@ -23,7 +23,7 @@ const wideDots = {
 
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="auth-shell bg-background flex min-h-[100dvh] w-full">
+    <div className="bg-background flex min-h-[100dvh] w-full">
       <aside className="relative hidden w-1/2 flex-col gap-10 overflow-hidden border-r border-border/60 bg-primary/5 px-12 py-14 lg:flex xl:px-16 xl:py-16">
         <div aria-hidden className="pointer-events-none absolute inset-0" style={fineDots} />
         <div aria-hidden className="pointer-events-none absolute inset-0" style={wideDots} />

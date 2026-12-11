@@ -23,6 +23,7 @@ export type PaymentStatus =
   | "approved"
   | "rejected"
   | "reconciled"
+  | "disputed"
   | "failed";
 
 export const paymentMethods: Array<{ value: PaymentMethod; label: string }> = [
@@ -41,6 +42,7 @@ export const paymentStatuses: Array<{ value: PaymentStatus; label: string }> = [
   { value: "approved", label: "Approved" },
   { value: "rejected", label: "Rejected" },
   { value: "reconciled", label: "Reconciled" },
+  { value: "disputed", label: "Disputed" },
   { value: "failed", label: "Failed" },
 ];
 

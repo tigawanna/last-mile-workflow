@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { FileTextIcon, ImageIcon } from "lucide-react";
+import { FileTextIcon, ImageIcon, ImageOffIcon } from "lucide-react";
+import { useState } from "react";
 
 import { paymentMediaUrlQueryOptions } from "@/src/data-access-layer/payments/payments-query-options";
 
@@ -11,6 +12,7 @@ export function PaymentMedia({ path, label }: { path: string | null; label: stri
   const storagePath = source && !directSource ? source : null;
   const signedUrlQuery = useQuery(paymentMediaUrlQueryOptions(storagePath));
   const url = directSource ? source : (signedUrlQuery.data ?? null);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   if (!source) {
     return (
@@ -20,6 +22,18 @@ export function PaymentMedia({ path, label }: { path: string | null; label: stri
       >
         <ImageIcon className="size-5" aria-hidden />
         <span className="sr-only">No proof attached</span>
+      </div>
+    );
+  }
+
+  if (signedUrlQuery.isError || (url !== null && failedUrl === url)) {
+    return (
+      <div
+        className="flex size-14 items-center justify-center rounded-lg border bg-muted/30 text-muted-foreground"
+        title={`Proof could not be loaded: ${source}`}
+      >
+        <ImageOffIcon className="size-5" aria-hidden />
+        <span className="sr-only">Proof could not be loaded</span>
       </div>
     );
   }
@@ -55,6 +69,7 @@ export function PaymentMedia({ path, label }: { path: string | null; label: stri
           alt={`Proof for ${label}`}
           className="size-full object-cover transition-transform group-hover:scale-105"
           loading="lazy"
+          onError={() => setFailedUrl(url)}
         />
       ) : (
         <span className="flex size-full items-center justify-center text-muted-foreground">
@@ -71,7 +86,6 @@ function isDirectMediaSource(value: string): boolean {
 
 function looksLikeImage(value: string): boolean {
   if (/^(data:image|blob:)/i.test(value)) return true;
-  if (/^https?:/i.test(value))
-    return /\.(avif|gif|jpe?g|png|svg|webp)(\?|#|$)/i.test(value) || value.includes("supabase.co");
-  return true;
+  // Storage paths and URLs: trust the extension. PDFs and extensionless paths get a file icon.
+  return /\.(avif|gif|jpe?g|png|svg|webp)(\?|#|$)/i.test(value);
 }

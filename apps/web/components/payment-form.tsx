@@ -10,13 +10,11 @@ export function PaymentForm({
   onSubmit,
   onCancel,
   submitLabel = "Create payment",
-  title = "Create payment",
 }: {
   initialValues?: PaymentFormValues;
   onSubmit: (values: PaymentFormValues) => Promise<void>;
   onCancel: () => void;
   submitLabel?: string;
-  title?: string;
 }) {
   const form = useAppForm({
     defaultValues: initialValues ?? emptyPaymentForm(),
@@ -30,21 +28,14 @@ export function PaymentForm({
 
   return (
     <form
-      className="space-y-4"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         event.stopPropagation();
         void form.handleSubmit();
       }}
     >
-      <div>
-        <h2 className="text-base font-semibold">{title}</h2>
-        <p className="text-sm text-muted-foreground">
-          Enter verified payment details. Original proof can be attached later.
-        </p>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <form.AppField name="tenant_name">
           {(field) => <field.TextField label="Tenant name" required />}
         </form.AppField>
@@ -109,7 +100,7 @@ export function PaymentForm({
       <form.AppField name="notes">{(field) => <field.TextAreaField label="Notes" />}</form.AppField>
 
       <form.AppForm>
-        <div className="flex justify-end gap-2">
+        <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t bg-popover px-4 py-3">
           <Button type="button" variant="outline" onClick={onCancel}>
             Cancel
           </Button>

@@ -2,30 +2,20 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
-import Link from "next/link";
 
-import { AppSidebar } from "@/components/app-sidebar";
-import { profileQueryOptions } from "@/src/data-access-layer/profiles/profiles-query-options";
-import { Button } from "@/components/ui/button";
+import { AppSidebar, navigationLabel } from "@/components/app-sidebar";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { queryKeys } from "@/src/data-access-layer/query-keys";
+import { Spinner } from "@/components/ui/spinner";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { profileQueryOptions } from "@/src/data-access-layer/profiles/profiles-query-options";
+import { queryKeys } from "@/src/data-access-layer/query-keys";
 
-export function AppShell({
-  title,
-  description,
-  actions,
-  children,
-}: {
-  title: string;
-  description?: string;
-  actions?: React.ReactNode;
-  children: React.ReactNode;
-}) {
+export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const queryClient = useQueryClient();
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -77,8 +67,9 @@ export function AppShell({
 
   if (!ready) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <p className="text-sm text-muted-foreground">Loading workspace…</p>
+      <div className="flex min-h-svh items-center justify-center gap-2 text-sm text-muted-foreground">
+        <Spinner />
+        Loading workspace…
       </div>
     );
   }
@@ -87,40 +78,16 @@ export function AppShell({
     return null;
   }
 
-  const profile = profileQuery.data ?? null;
-
   return (
-    <SidebarProvider defaultOpen={false} className="app-shell h-svh overflow-hidden">
-      <AppSidebar profile={profile} email={user.email ?? null} />
-      <SidebarInset className="min-h-0">
-        <header className="bg-background sticky top-0 z-30 flex h-16 items-center justify-between gap-2 px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-          <div className="flex min-w-0 items-center gap-2">
-            <SidebarTrigger className="-ml-1" />
-            <Separator orientation="vertical" className="mr-2 h-4" />
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-semibold">{title}</h1>
-              {description ? (
-                <p className="truncate text-xs text-muted-foreground">{description}</p>
-              ) : null}
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {actions}
-            {profile?.role === "admin" ? (
-              <Button
-                variant="outline"
-                size="sm"
-                render={<Link href="/users" />}
-                nativeButton={false}
-              >
-                Admin
-              </Button>
-            ) : null}
-          </div>
+    <SidebarProvider>
+      <AppSidebar profile={profileQuery.data ?? null} email={user.email ?? null} />
+      <SidebarInset>
+        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur supports-backdrop-filter:bg-background/80">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-2 data-vertical:h-4" />
+          <span className="text-sm font-medium">{navigationLabel(pathname)}</span>
         </header>
-        <main className="@container/main flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-auto p-6">
-          {children}
-        </main>
+        <div className="@container/main flex flex-1 flex-col gap-6 p-4 md:p-6">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   );

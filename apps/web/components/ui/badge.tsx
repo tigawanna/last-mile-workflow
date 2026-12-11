@@ -15,6 +15,17 @@ const badgeVariants = cva(
         outline: "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
         ghost: "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",
+        success: "bg-success text-success-foreground [a]:hover:bg-success/80",
+        warning: "bg-warning text-warning-foreground [a]:hover:bg-warning/80",
+        info: "bg-info text-info-foreground [a]:hover:bg-info/80",
+        "success-light":
+          "border-success/15 bg-success/10 text-success dark:border-success/25 dark:bg-success/15 dark:text-success",
+        "warning-light":
+          "border-warning/15 bg-warning/10 text-warning-foreground dark:border-warning/25 dark:bg-warning/15 dark:text-warning",
+        "info-light":
+          "border-info/15 bg-info/10 text-info dark:border-info/25 dark:bg-info/15 dark:text-info",
+        "destructive-light":
+          "border-destructive/15 bg-destructive/10 text-destructive dark:border-destructive/25 dark:bg-destructive/15 dark:text-destructive",
       },
     },
     defaultVariants: {
@@ -23,12 +34,9 @@ const badgeVariants = cva(
   },
 );
 
-function Badge({
-  className,
-  variant = "default",
-  render,
-  ...props
-}: useRender.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
+type BadgeProps = useRender.ComponentProps<"span"> & VariantProps<typeof badgeVariants>;
+
+function Badge({ className, variant = "default", render, ...props }: BadgeProps) {
   return useRender({
     defaultTagName: "span",
     props: mergeProps<"span">(
@@ -45,4 +53,4 @@ function Badge({
   });
 }
 
-export { Badge, badgeVariants };
+export { Badge, badgeVariants, type BadgeProps };

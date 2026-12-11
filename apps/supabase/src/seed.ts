@@ -4,6 +4,13 @@ import { fileURLToPath } from "node:url";
 
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 
+import {
+  buildSamplePayments,
+  createSampleProofPdf,
+  SAMPLE_PROOF_PATH,
+  shouldSeedPayments,
+} from "./sample-payments.ts";
+
 const email = "test@email.com";
 const password = "test@email.com";
 const fullName = "Test User";
@@ -26,7 +33,7 @@ function readStringProperty(value: unknown, key: string): string | undefined {
 
 function readSupabaseStatus(): Promise<unknown> {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn(pnpm, ["exec", "supabase", "status", "--output-format", "json"], {
+    const child = spawn(pnpm, ["exec", "supabase", "status", "--env", "--output-format", "json"], {
       cwd: appsWeb,
       shell: process.platform === "win32",
       stdio: ["ignore", "pipe", "pipe"],
@@ -78,10 +85,10 @@ async function findUserByEmail(
   }
 }
 
-async function seedUser(): Promise<void> {
+async function seedUser(): Promise<{ adminClient: SupabaseClient; user: User }> {
   const status = await readSupabaseStatus();
   const statusObject = isRecord(status) ? status : {};
-  const env = isRecord(statusObject.env) ? statusObject.env : {};
+  const env = isRecord(statusObject.env) ? statusObject.env : statusObject;
   const supabaseUrl = readStringProperty(env, "API_URL");
   const secretKey =
     readStringProperty(env, "SECRET_KEY") || readStringProperty(env, "SERVICE_ROLE_KEY");
@@ -136,9 +143,53 @@ async function seedUser(): Promise<void> {
   if (profileError) throw profileError;
 
   console.log(`Seeded ${email} with an active profile.`);
+  return { adminClient, user };
 }
 
-seedUser().catch((error) => {
+async function seedSamplePayments(adminClient: SupabaseClient, userId: string): Promise<void> {
+  const payments = buildSamplePayments(userId);
+  const { count, error: countError } = await adminClient
+    .from("payments")
+    .select("id", { count: "exact", head: true });
+  if (countError) throw countError;
+
+  const existingCount = count ?? 0;
+  if (!shouldSeedPayments(existingCount, payments.length)) {
+    console.log(
+      `Skipping sample payments: ${existingCount} existing row${existingCount === 1 ? "" : "s"}; no insertion required.`,
+    );
+    return;
+  }
+
+  const { error: proofError } = await adminClient.storage
+    .from("payment-proof")
+    .upload(
+      SAMPLE_PROOF_PATH,
+      createSampleProofPdf([
+        "Sample payment proof",
+        "This document is clearly illustrative sample data.",
+        "No real customer, payment, or transaction is represented.",
+        "Reference: SAMPLE-PAYMENT-PROOF",
+        "Amount: KES sample amount",
+      ]),
+      { contentType: "application/pdf", upsert: true },
+    );
+  if (proofError) throw proofError;
+
+  const { error: paymentsError } = await adminClient
+    .from("payments")
+    .upsert(payments, { onConflict: "id" });
+  if (paymentsError) throw paymentsError;
+
+  console.log(`Seeded ${payments.length} clearly marked sample payments with sample proof.`);
+}
+
+async function seedDatabase(): Promise<void> {
+  const { adminClient, user } = await seedUser();
+  await seedSamplePayments(adminClient, user.id);
+}
+
+seedDatabase().catch((error) => {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
 });

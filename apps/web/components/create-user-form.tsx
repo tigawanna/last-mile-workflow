@@ -23,7 +23,7 @@ export function CreateUserForm({
 
   return (
     <form
-      className="grid gap-4 md:grid-cols-2"
+      className="grid gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -59,14 +59,9 @@ export function CreateUserForm({
           />
         )}
       </form.AppField>
-      <div className="md:col-span-2">
-        <form.AppForm>
-          <form.SubscribeButton label="Create user" submittingLabel="Creating…" />
-        </form.AppForm>
-      </div>
-      <p className="text-sm text-muted-foreground md:col-span-2">
-        Admins can create admins + employees. Employees cannot create users.
-      </p>
+      <form.AppForm>
+        <form.SubscribeButton label="Create staff member" submittingLabel="Creating…" />
+      </form.AppForm>
     </form>
   );
 }
