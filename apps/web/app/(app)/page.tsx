@@ -40,7 +40,7 @@ import type { Payment } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import {
   paymentSummaryQueryOptions,
-  paymentsQueryOptions,
+  recentPaymentsQueryOptions,
   type PaymentSummary,
 } from "@/src/data-access-layer/payments/payments-query-options";
 
@@ -63,9 +63,7 @@ function Overview() {
   const [editing, setEditing] = useState<Payment | null | undefined>(undefined);
 
   const summaryQuery = useQuery(paymentSummaryQueryOptions(period));
-  const recentQuery = useQuery(
-    paymentsQueryOptions({ period, method: "all", tenantPhone: null, limit: RECENT_LIMIT }),
-  );
+  const recentQuery = useQuery(recentPaymentsQueryOptions(period, RECENT_LIMIT));
 
   const summary = summaryQuery.data;
   const error = summaryQuery.error ?? recentQuery.error;

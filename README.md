@@ -123,6 +123,20 @@ pnpm format     # Format Markdown and TypeScript
 
 `pnpm dev` requires Docker + the local Supabase CLI in `apps/web`. Supabase remains running after the apps stop. To run apps only, use `pnpm exec turbo run dev`.
 
+## Demo tools
+
+Demo tools exist for recording product demos. They are available only under `next dev` (or with `NEXT_PUBLIC_DEV_TOOLS=true`) and only to admins. Sign in as `admin@email.com` (the password is the email) and open **Demo tools** in the sidebar, under Settings. The side drawer has three sections:
+
+1. **Switch user.** Pick any staff member or tenant and the browser signs in as them. This is a real Supabase login: the server generates a one-time magic-link token for that user and the browser verifies it, so you see their dashboard and only the rows Row Level Security lets them read. A banner reads "Signed in as … · Back to …" and returns you to the admin session in one click. A tenant without a login gets one created for them (`tenant-<id>@demo.invalid`); like every demo account, its password is its email.
+2. **Incoming WhatsApp payments.** Choose 1, 10, 50 or 100 messages, sent all at once, over 30 seconds, or over 2 minutes. The "messy" switch mixes in unknown senders, duplicate codes, screenshots and chatter, so the review queue and failed-capture alerts have something to show. Each message is a Meta-shaped payload passed through the same store-and-parse code the webhook uses, and screens update live through Supabase Realtime. The Meta signature check is skipped for simulated messages; it is exercised separately by signed requests to `/api/whatsapp/webhook`.
+3. **Sample data.** "Add 10 tenants" and "Add 3 months of past rent" fill the tenants page and dashboards. "Clear simulated data" removes everything the tools created and leaves the seed data.
+
+Press **Ctrl+Shift+P** (⌘⇧P on a Mac) anywhere in the app for the command palette: go to any page or filtered list, switch theme, toggle the sidebar, sign out, open demo tools (type "power" or "demo"), send 10 test payments, or return to the admin session.
+
+A recording flow that shows the whole loop: send 50 messages over 2 minutes, walk through the overview and review queue, switch to a tenant, switch back and verify one of their payments, then switch to the tenant again; the payment shows as confirmed without a reload.
+
+Switching users is not audited. It is acceptable for recorded demos only and must be removed or logged before any real deployment.
+
 ## Progress
 
 **Full checklist:** [`PLAN.md`](PLAN.md) contains the detailed phased implementation plan, technical contracts, verification checklists, reliability requirements, and project packaging checklist.

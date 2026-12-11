@@ -63,8 +63,10 @@ async function loginForTenant(admin: AdminClient, tenantId: string) {
   }
 
   const email = `tenant-${tenant.id.slice(0, 8)}@demo.invalid`;
+  // Demo login: the password is the email, like the seeded accounts.
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email,
+    password: email,
     email_confirm: true,
     app_metadata: { role: "tenant" },
     user_metadata: { full_name: name },

@@ -1,1 +1,44 @@
-{ "assets": [], "links": [] }
+{
+  "assets": [
+    {
+      "id": "a_77d0f4a11b309f41",
+      "projectId": "p_d62a981a2aec",
+      "name": "compose.svg",
+      "mime": "image/svg+xml",
+      "bytes": 1575,
+      "hash": "24ffba7e3f04db445ddc74554e714b6ef66a1ce2f94900215bbeeaf5b2f44f95",
+      "kind": "export",
+      "origin": { "tool": "compose" },
+      "tags": [],
+      "refs": [],
+      "createdAt": "2026-12-11T16:47:07.608Z"
+    },
+    {
+      "id": "a_e576904753aecedb",
+      "projectId": "p_d62a981a2aec",
+      "name": "compose.svg",
+      "mime": "image/svg+xml",
+      "bytes": 1235,
+      "hash": "1022f2086da0ec01bc446d22505637a8dad1b5ff7c137640befac5ca8dbe3cc4",
+      "kind": "export",
+      "origin": { "tool": "compose" },
+      "tags": [],
+      "refs": [],
+      "createdAt": "2026-12-11T16:48:36.365Z"
+    },
+    {
+      "id": "a_dfe7aecd735e9954",
+      "projectId": "p_d62a981a2aec",
+      "name": "compose.png",
+      "mime": "image/png",
+      "bytes": 355,
+      "hash": "e06b07e8ddb46d696a4c95e6af03e4e2ab8c35f1397d64b619ddaf4795d18244",
+      "kind": "export",
+      "origin": { "tool": "compose" },
+      "tags": [],
+      "refs": [],
+      "createdAt": "2026-12-11T17:07:53.828Z"
+    }
+  ],
+  "links": []
+}

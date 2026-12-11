@@ -27,7 +27,11 @@ export function PeriodToggle({
       className="max-w-full overflow-x-auto"
     >
       {periods.map((period) => (
-        <ToggleGroupItem key={period} value={period} className="px-3">
+        <ToggleGroupItem
+          key={period}
+          value={period}
+          className="px-3 aria-pressed:bg-primary/20 aria-pressed:text-primary"
+        >
           {periodLabels[period]}
         </ToggleGroupItem>
       ))}

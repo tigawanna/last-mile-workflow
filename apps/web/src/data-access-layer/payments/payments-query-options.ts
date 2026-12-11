@@ -1,7 +1,14 @@
-import { mutationOptions, queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, mutationOptions, queryOptions } from "@tanstack/react-query";
 
 import type { PaymentFormValues } from "@/lib/payment-form";
-import { paymentViewStatuses, periodStart, type Period } from "@/lib/payment-views";
+import { clampPage, pageRange, type Page } from "@/lib/pagination";
+import {
+  paymentViewStatuses,
+  paymentViewValues,
+  periodStart,
+  type PaymentView,
+  type Period,
+} from "@/lib/payment-views";
 import { queryKeys } from "@/src/data-access-layer/query-keys";
 import {
   getSupabaseBrowserClient,
@@ -22,8 +29,10 @@ export type PaymentFilters = {
   period: Period;
   method: string;
   tenantPhone: string | null;
-  limit?: number;
+  search: string;
 };
+
+export type PaymentListFilters = PaymentFilters & { view: PaymentView; page: number };
 
 export type PaymentSummary = {
   captured: number;
@@ -35,19 +44,117 @@ export type PaymentSummary = {
 
 export const PAYMENT_PROOF_BUCKET = "payment-proof";
 
-export function paymentsQueryOptions(filters: PaymentFilters) {
+/** Turns search box text into an ilike pattern, dropping characters that are syntax in PostgREST's `or=(...)` filter. */
+function searchPattern(search: string): string | null {
+  const term = search.replace(/[^\p{L}\p{N}\s+.@-]/gu, " ").trim();
+  return term ? `%${term}%` : null;
+}
+
+const searchColumns = [
+  "tenant_name",
+  "tenant_phone",
+  "property_name",
+  "unit",
+  "transaction_reference",
+  "notes",
+] as const;
+
+/** The filter methods used below; Supabase's query builder has all of them. */
+type PaymentFilterable = {
+  gte(column: "created_at", value: string): PaymentFilterable;
+  eq(column: "payment_method" | "tenant_phone", value: string): PaymentFilterable;
+  or(filters: string): PaymentFilterable;
+  in(column: "status", values: readonly PaymentStatus[]): PaymentFilterable;
+};
+
+/** Applies the filters shared by the payments list and its tab counts. */
+function filterPayments<Q extends PaymentFilterable>(
+  query: Q,
+  filters: PaymentFilters,
+  view: PaymentView,
+): Q {
+  let next: PaymentFilterable = query;
+  const since = periodStart(filters.period);
+  if (since) next = next.gte("created_at", since.toISOString());
+  if (filters.method !== "all") next = next.eq("payment_method", filters.method);
+  if (filters.tenantPhone) next = next.eq("tenant_phone", filters.tenantPhone);
+  const pattern = searchPattern(filters.search);
+  if (pattern)
+    next = next.or(searchColumns.map((column) => `${column}.ilike.${pattern}`).join(","));
+  if (view !== "all") next = next.in("status", paymentViewStatuses[view]);
+  // Each method returns the same builder, so the original type still holds.
+  return next as Q;
+}
+
+/** One page of payments, newest first, filtered on the server. */
+export function paymentsQueryOptions(filters: PaymentListFilters) {
   return queryOptions({
     queryKey: [...queryKeys.payments, "list", filters],
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<Page<Payment>> => {
+      const supabase = getSupabaseBrowserClient();
+      const fetchPage = (page: number) => {
+        const { from, to } = pageRange(page);
+        const query = supabase
+          .from("payments")
+          .select("*", { count: "exact" })
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false });
+        return filterPayments(query, filters, filters.view).range(from, to);
+      };
+
+      let page = Math.max(1, filters.page);
+      let { data, count, error } = await fetchPage(page);
+      // Asking past the last page (rows were deleted, or a stale link) is a 416 from
+      // PostgREST. Fall back to the last page that exists.
+      if (error?.code === "PGRST103") {
+        const head = await filterPayments(
+          supabase.from("payments").select("id", { count: "exact", head: true }),
+          filters,
+          filters.view,
+        );
+        page = clampPage(page, head.count ?? 0);
+        ({ data, count, error } = await fetchPage(page));
+      }
+      if (error) throw new Error(error.message);
+      return { rows: data ?? [], total: count ?? 0, page };
+    },
+  });
+}
+
+/** Row counts for each status tab under the current filters. */
+export function paymentViewCountsQueryOptions(filters: PaymentFilters) {
+  return queryOptions({
+    queryKey: [...queryKeys.payments, "view-counts", filters],
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<Record<PaymentView, number>> => {
+      const supabase = getSupabaseBrowserClient();
+      const entries = await Promise.all(
+        paymentViewValues.map(async (view) => {
+          const query = supabase.from("payments").select("id", { count: "exact", head: true });
+          const { count, error } = await filterPayments(query, filters, view);
+          if (error) throw new Error(error.message);
+          return [view, count ?? 0] as const;
+        }),
+      );
+      return Object.fromEntries(entries) as Record<PaymentView, number>;
+    },
+  });
+}
+
+/** The most recent payments for the overview table. */
+export function recentPaymentsQueryOptions(period: Period, limit: number) {
+  return queryOptions({
+    queryKey: [...queryKeys.payments, "recent", period, limit],
     queryFn: async (): Promise<Payment[]> => {
       const supabase = getSupabaseBrowserClient();
-      let query = supabase.from("payments").select("*").order("created_at", { ascending: false });
-
-      const since = periodStart(filters.period);
+      let query = supabase
+        .from("payments")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      const since = periodStart(period);
       if (since) query = query.gte("created_at", since.toISOString());
-      if (filters.method !== "all") query = query.eq("payment_method", filters.method);
-      if (filters.tenantPhone) query = query.eq("tenant_phone", filters.tenantPhone);
-      if (filters.limit) query = query.limit(filters.limit);
-
       const { data, error } = await query;
       if (error) throw new Error(error.message);
       return data ?? [];

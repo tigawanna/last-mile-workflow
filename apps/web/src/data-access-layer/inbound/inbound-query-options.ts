@@ -1,7 +1,8 @@
-import { mutationOptions, queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, mutationOptions, queryOptions } from "@tanstack/react-query";
 
 import { getSupabaseBrowserClient, type InboundMessage } from "@/lib/supabase";
 import { postJson } from "@/src/data-access-layer/api";
+import { clampPage, pageRange, type Page } from "@/lib/pagination";
 import { queryKeys } from "@/src/data-access-layer/query-keys";
 
 export const inboundStatusValues = [
@@ -37,20 +38,35 @@ export type CaptureHealth = {
   receivedToday: number;
 };
 
-export function inboundMessagesQueryOptions(status: InboundStatusFilter) {
+/** One page of captured WhatsApp messages, newest first. */
+export function inboundMessagesQueryOptions(status: InboundStatusFilter, page: number) {
   return queryOptions({
-    queryKey: [...queryKeys.inbound, "list", status],
-    queryFn: async (): Promise<InboundMessage[]> => {
+    queryKey: [...queryKeys.inbound, "list", status, page],
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<Page<InboundMessage>> => {
       const supabase = getSupabaseBrowserClient();
-      let query = supabase
-        .from("inbound_messages")
-        .select("*")
-        .order("received_at", { ascending: false })
-        .limit(200);
-      if (status !== "all") query = query.eq("processing_status", status);
-      const { data, error } = await query;
+      const fetchPage = (target: number) => {
+        const { from, to } = pageRange(target);
+        let query = supabase
+          .from("inbound_messages")
+          .select("*", { count: "exact" })
+          .order("received_at", { ascending: false })
+          .order("id", { ascending: false });
+        if (status !== "all") query = query.eq("processing_status", status);
+        return query.range(from, to);
+      };
+
+      let current = Math.max(1, page);
+      let { data, count, error } = await fetchPage(current);
+      // Past the last page (a stale link): PostgREST answers 416. Show the last page instead.
+      if (error?.code === "PGRST103") {
+        let head = supabase.from("inbound_messages").select("id", { count: "exact", head: true });
+        if (status !== "all") head = head.eq("processing_status", status);
+        current = clampPage(current, (await head).count ?? 0);
+        ({ data, count, error } = await fetchPage(current));
+      }
       if (error) throw new Error(error.message);
-      return data ?? [];
+      return { rows: data ?? [], total: count ?? 0, page: current };
     },
   });
 }

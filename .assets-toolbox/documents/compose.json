@@ -3,8 +3,8 @@
   "tool": "compose",
   "data": {
     "name": "Untitled",
-    "svg": "\u003ctext x=\"190.69\" y=\"374.32\" fill=\"#1f2937\" font-family=\"Inter, sans-serif\" font-size=\"24\" id=\"n6\"\u003eText\u003c/text\u003e",
-    "viewport": { "zoom": 1.7949909856398965, "tx": 60.527469528278715, "ty": 228.72927992235847 }
+    "svg": "\u003cg id=\"n52\" transform=\"matrix(1 0 0 1 -170.777451 -15.788529)\"\u003e\u003cg id=\"n51\" transform=\"matrix(1 0 0 1 15.248269 4.505277)\"\u003e\u003cg data-name=\"loop-svgrepo-com\" id=\"import-n25\" transform=\"matrix(4.246673 0 0 4.59321 -325.444725 280.666042)\"\u003e\n\n\u003cg id=\"SVGRepo_bgCarrier\" stroke-width=\"0\" stroke=\"#ef4444\" fill=\"#f59e0b\"\u003e\u003c/g\u003e\n\n\u003cg id=\"SVGRepo_tracerCarrier\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke=\"#ef4444\" fill=\"#f59e0b\"\u003e\u003c/g\u003e\n\n\u003cg id=\"SVGRepo_iconCarrier\" stroke=\"#ef4444\" fill=\"#f59e0b\"\u003e\n\n\n\n\u003cdefs id=\"n21\" fill=\"#f59e0b\" stroke=\"#ef4444\"\u003e\n\n\n\n\u003c/defs\u003e\n\n\u003ctitle id=\"n22\" fill=\"#f59e0b\" stroke=\"#ef4444\"\u003ehealth--exam-mode-cine\u003c/title\u003e\n\n\u003cpolygon points=\"23.59 19.41 26 22 21 22 21 24 26 24 23.59 26.59 25 28 30 23 25 18 23.59 19.41\" id=\"n23\" fill=\"#f59e0b\" stroke=\"#ef4444\"\u003e\u003c/polygon\u003e\n\n\u003cpath d=\"M13,6A9,9,0,0,0,5.52,20l1.66-1.11A7,7,0,1,1,13,22H2v2H13A9,9,0,0,0,13,6Z\" id=\"n24\" fill=\"#f59e0b\" stroke=\"#ef4444\"\u003e\u003c/path\u003e\n\n\n\n\u003c/g\u003e\n\n\u003c/g\u003e\u003c/g\u003e\u003cpath d=\"M44 29L45.2 31.8L48 33L45.2 34.2L44 37L42.8 34.2L40 33L42.8 31.8L44 29Z\" fill=\"#ef4444\" id=\"n31\" transform=\"matrix(6.740221 0 0 5.370559 -553.648771 175.323778)\"\u003e\u003c/path\u003e\u003c/g\u003e\u003ctext x=\"-451.29\" y=\"356.97\" fill=\"#1f2937\" font-family=\"Inter, sans-serif\" font-size=\"24\" id=\"n1\"\u003eText\u003c/text\u003e",
+    "viewport": { "zoom": 0.8935973471085169, "tx": -801.3414124029244, "ty": 74.85102098502364 }
   },
-  "updatedAt": "2026-12-11T12:19:18.516Z"
+  "updatedAt": "2026-12-11T17:07:39.150Z"
 }

@@ -10,7 +10,7 @@ import {
   UserRoundIcon,
   ZapIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { impersonate, stopImpersonating, useImpersonation } from "@/components/dev/impersonation";
 import { startSimulation, stopSimulation, useSimulation } from "@/components/dev/simulation-store";
@@ -78,16 +78,36 @@ const resultLabels: Record<string, string> = {
   stored: "stored",
 };
 
+// Open state lives outside React so the command palette can open the drawer too.
+let drawerOpen = false;
+const drawerListeners = new Set<() => void>();
+
+export function setDevToolsOpen(open: boolean) {
+  drawerOpen = open;
+  for (const listener of drawerListeners) listener();
+}
+
+function useDevToolsOpen(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      drawerListeners.add(listener);
+      return () => drawerListeners.delete(listener);
+    },
+    () => drawerOpen,
+    () => false,
+  );
+}
+
 /** Sidebar entry for the demo tools; renders nothing outside development. */
 export function DevToolsMenuItem({ isAdmin, adminName }: { isAdmin: boolean; adminName: string }) {
   const impersonation = useImpersonation();
   const simulation = useSimulation();
-  const [open, setOpen] = useState(false);
+  const open = useDevToolsOpen();
   if (!devToolsEnabled || (!isAdmin && !impersonation)) return null;
 
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton tooltip="Demo tools" onClick={() => setOpen(true)}>
+      <SidebarMenuButton tooltip="Demo tools" onClick={() => setDevToolsOpen(true)}>
         <FlaskConicalIcon />
         <span>Demo tools</span>
         {simulation.running ? (
@@ -96,7 +116,12 @@ export function DevToolsMenuItem({ isAdmin, adminName }: { isAdmin: boolean; adm
           </Badge>
         ) : null}
       </SidebarMenuButton>
-      <DevToolsSheet open={open} onOpenChange={setOpen} isAdmin={isAdmin} adminName={adminName} />
+      <DevToolsSheet
+        open={open}
+        onOpenChange={setDevToolsOpen}
+        isAdmin={isAdmin}
+        adminName={adminName}
+      />
     </SidebarMenuItem>
   );
 }
@@ -263,7 +288,11 @@ function SimulatePayments() {
           }}
         >
           {countOptions.map((option) => (
-            <ToggleGroupItem key={option} value={String(option)} className="px-3 tabular-nums">
+            <ToggleGroupItem
+              key={option}
+              value={String(option)}
+              className="px-3 tabular-nums aria-pressed:bg-primary/20 aria-pressed:text-primary"
+            >
               {option}
             </ToggleGroupItem>
           ))}
@@ -283,7 +312,11 @@ function SimulatePayments() {
           }}
         >
           {paceOptions.map((option) => (
-            <ToggleGroupItem key={option.value} value={option.value} className="px-3">
+            <ToggleGroupItem
+              key={option.value}
+              value={option.value}
+              className="px-3 aria-pressed:bg-primary/20 aria-pressed:text-primary"
+            >
               {option.label}
             </ToggleGroupItem>
           ))}

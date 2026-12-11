@@ -79,7 +79,11 @@ export default function SettingsPage() {
             }}
           >
             {themeOptions.map((option) => (
-              <ToggleGroupItem key={option.value} value={option.value} className="px-3">
+              <ToggleGroupItem
+                key={option.value}
+                value={option.value}
+                className="px-3 aria-pressed:bg-primary/20 aria-pressed:text-primary"
+              >
                 <option.icon aria-hidden />
                 {option.label}
               </ToggleGroupItem>

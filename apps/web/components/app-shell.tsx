@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 
 import { AppSidebar, navigationLabel, tenantPaths } from "@/components/app-sidebar";
+import { CommandPalette } from "@/components/command-palette";
 import { ImpersonationBanner } from "@/components/dev/impersonation-banner";
 import { Button } from "@/components/ui/button";
 import {
@@ -125,6 +126,7 @@ function ShellLayout({
   return (
     <SidebarProvider>
       <AppSidebar profile={profile} email={email} mode={mode} live={live} />
+      <CommandPalette mode={mode} />
       <SidebarInset>
         <ImpersonationBanner />
         {/* Phones only: the sidebar is an off-canvas sheet there and needs an opener. */}

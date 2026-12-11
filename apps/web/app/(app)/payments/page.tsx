@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@tanstack/react-pacer/debouncer";
 import { useQuery } from "@tanstack/react-query";
 import {
   CircleAlertIcon,
@@ -16,6 +17,7 @@ import { PageHeader } from "@/components/page-header";
 import { PaymentSheet } from "@/components/payment-sheet";
 import { PaymentsTable } from "@/components/payments-table";
 import { PeriodToggle } from "@/components/period-toggle";
+import { TablePagination } from "@/components/table-pagination";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,10 +35,10 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCurrentProfile } from "@/hooks/use-current-profile";
+import { pageParam } from "@/lib/pagination";
 import { paymentMethodValues } from "@/lib/payment-form";
 import {
   formatPaymentMethod,
-  paymentViewForStatus,
   paymentViewLabels,
   paymentViewValues,
   periodDescriptions,
@@ -51,7 +53,10 @@ import {
   tenantPhoneParam,
 } from "@/lib/search-params";
 import type { Payment } from "@/lib/supabase";
-import { paymentsQueryOptions } from "@/src/data-access-layer/payments/payments-query-options";
+import {
+  paymentViewCountsQueryOptions,
+  paymentsQueryOptions,
+} from "@/src/data-access-layer/payments/payments-query-options";
 
 export default function PaymentsPage() {
   return (
@@ -70,24 +75,37 @@ function Payments() {
   const [search, setSearch] = useQueryState("q", searchParam);
   const [tenantPhone, setTenantPhone] = useQueryState("tenant", tenantPhoneParam);
 
-  const paymentsQuery = useQuery(paymentsQueryOptions({ period, method, tenantPhone }));
-  const payments = paymentsQuery.data ?? [];
+  const [page, setPage] = useQueryState("page", pageParam);
+  // Typing updates the box at once; the query waits until typing pauses.
+  const [debouncedSearch] = useDebouncedValue(search, { wait: 300 });
 
-  const viewCounts = countByView(payments);
-  const term = search.trim().toLowerCase();
-  const visiblePayments = payments.filter(
-    (payment) =>
-      (view === "all" || paymentViewForStatus(payment.status) === view) &&
-      (!term || searchableText(payment).includes(term)),
-  );
+  const filters = { period, method, tenantPhone, search: debouncedSearch };
+  const paymentsQuery = useQuery(paymentsQueryOptions({ ...filters, view, page }));
+  const countsQuery = useQuery(paymentViewCountsQueryOptions(filters));
+  const payments = paymentsQuery.data?.rows ?? [];
+  const total = paymentsQuery.data?.total ?? 0;
+  const viewCounts = countsQuery.data;
+
+  const term = search.trim();
   const hasFilters = Boolean(term) || method !== "all" || period !== "all" || tenantPhone !== null;
 
+  /** Any filter change starts again from page 1. */
+  function resetPage() {
+    void setPage(null);
+  }
+
   async function clearFilters() {
-    await Promise.all([setSearch(null), setMethod(null), setPeriod(null), setTenantPhone(null)]);
+    await Promise.all([
+      setSearch(null),
+      setMethod(null),
+      setPeriod(null),
+      setTenantPhone(null),
+      setPage(null),
+    ]);
   }
 
   let empty: React.ReactNode;
-  if (payments.length === 0 && !hasFilters) {
+  if (total === 0 && view === "all" && !hasFilters) {
     empty = (
       <Empty className="min-h-64">
         <EmptyHeader>
@@ -140,7 +158,7 @@ function Payments() {
         description={
           paymentsQuery.isPending
             ? "Loading payments…"
-            : `${payments.length} captured ${periodDescriptions[period]}`
+            : `${viewCounts?.all ?? total} captured ${periodDescriptions[period]}`
         }
         actions={
           <Button onClick={() => setEditing(null)}>
@@ -158,14 +176,20 @@ function Payments() {
       ) : null}
 
       <Card className="gap-0 py-0">
-        <Tabs value={view} onValueChange={(next: PaymentView) => void setView(next)}>
+        <Tabs
+          value={view}
+          onValueChange={(next: PaymentView) => {
+            void setView(next);
+            resetPage();
+          }}
+        >
           <div className="overflow-x-auto border-b px-4 pt-2">
             <TabsList variant="line" className="h-10">
               {paymentViewValues.map((value) => (
                 <TabsTrigger key={value} value={value} className="flex-none px-2">
                   {paymentViewLabels[value]}
                   <Badge variant="secondary" className="tabular-nums">
-                    {viewCounts[value]}
+                    {viewCounts?.[value] ?? "…"}
                   </Badge>
                 </TabsTrigger>
               ))}
@@ -181,7 +205,10 @@ function Payments() {
             <InputGroupInput
               type="search"
               value={search}
-              onChange={(event) => void setSearch(event.target.value || null)}
+              onChange={(event) => {
+                void setSearch(event.target.value || null);
+                resetPage();
+              }}
               placeholder="Tenant, phone, property, M-Pesa code"
               aria-label="Search payments"
             />
@@ -189,9 +216,10 @@ function Payments() {
           <NativeSelect
             aria-label="Filter by payment method"
             value={method}
-            onChange={(event) =>
-              void setMethod(event.target.value as (typeof paymentMethodFilterValues)[number])
-            }
+            onChange={(event) => {
+              void setMethod(event.target.value as (typeof paymentMethodFilterValues)[number]);
+              resetPage();
+            }}
             className="lg:w-48"
           >
             <NativeSelectOption value="all">All methods</NativeSelectOption>
@@ -208,57 +236,40 @@ function Payments() {
                 variant="ghost"
                 size="icon-xs"
                 aria-label="Show all tenants"
-                onClick={() => void setTenantPhone(null)}
+                onClick={() => {
+                  void setTenantPhone(null);
+                  resetPage();
+                }}
               >
                 <XIcon />
               </Button>
             </Badge>
           ) : null}
           <div className="lg:ml-auto">
-            <PeriodToggle value={period} onChange={(next) => void setPeriod(next)} />
+            <PeriodToggle
+              value={period}
+              onChange={(next) => {
+                void setPeriod(next);
+                resetPage();
+              }}
+            />
           </div>
         </div>
 
         <CardContent className="px-0">
           <PaymentsTable
-            payments={visiblePayments}
+            payments={payments}
             loading={paymentsQuery.isPending}
             canDelete={isAdmin}
             onEdit={setEditing}
             rows={8}
             empty={empty}
           />
+          <TablePagination page={paymentsQuery.data?.page ?? page} total={total} />
         </CardContent>
       </Card>
 
       <PaymentSheet payment={editing} onClose={() => setEditing(undefined)} />
     </>
   );
-}
-
-function countByView(payments: Payment[]): Record<PaymentView, number> {
-  const counts = Object.fromEntries(paymentViewValues.map((value) => [value, 0])) as Record<
-    PaymentView,
-    number
-  >;
-  for (const payment of payments) {
-    counts.all += 1;
-    const view = paymentViewForStatus(payment.status);
-    if (view) counts[view] += 1;
-  }
-  return counts;
-}
-
-function searchableText(payment: Payment): string {
-  return [
-    payment.tenant_name,
-    payment.tenant_phone,
-    payment.property_name,
-    payment.unit,
-    payment.transaction_reference,
-    payment.notes,
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
 }

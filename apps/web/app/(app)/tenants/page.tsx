@@ -15,6 +15,8 @@ import Link from "next/link";
 import { useQueryState } from "nuqs";
 import { Suspense, useState } from "react";
 
+import { TablePagination } from "@/components/table-pagination";
+import { pageParam, paginate } from "@/lib/pagination";
 import { PageHeader } from "@/components/page-header";
 import { TenantForm } from "@/components/tenant-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -124,6 +126,7 @@ function Tenants() {
   const queryClient = useQueryClient();
   const tenantsQuery = useQuery(tenantsQueryOptions);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useQueryState("page", pageParam);
   const [editing, setEditing] = useState<TenantWithMonth | null | undefined>(undefined);
   const saveTenant = useMutation({
     ...saveTenantMutationOptions,
@@ -163,6 +166,7 @@ function Tenants() {
         .toLowerCase()
         .includes(term),
     );
+  const shown = paginate(visible, page);
 
   async function submit(values: TenantFormValues) {
     try {
@@ -256,7 +260,13 @@ function Tenants() {
       ) : null}
 
       <Card className="gap-0 py-0">
-        <Tabs value={show} onValueChange={(next: TenantFilter) => void setShow(next)}>
+        <Tabs
+          value={show}
+          onValueChange={(next: TenantFilter) => {
+            void setShow(next);
+            void setPage(null);
+          }}
+        >
           <div className="overflow-x-auto overflow-y-hidden border-b px-4 pt-2">
             <TabsList variant="line" className="h-10">
               {tenantFilterValues.map((filter) => (
@@ -287,7 +297,10 @@ function Tenants() {
             <InputGroupInput
               type="search"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                void setPage(null);
+              }}
               placeholder="Name, phone, unit"
               aria-label="Search tenants"
             />
@@ -328,7 +341,7 @@ function Tenants() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {visible.map((tenant) => {
+                {shown.rows.map((tenant) => {
                   const status = monthStatus(tenant);
                   return (
                     <TableRow key={tenant.id}>
@@ -406,6 +419,7 @@ function Tenants() {
               </TableBody>
             </Table>
           ) : null}
+          {visible.length > 0 ? <TablePagination page={shown.page} total={shown.total} /> : null}
         </CardContent>
       </Card>
 

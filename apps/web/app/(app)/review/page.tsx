@@ -3,8 +3,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNowStrict } from "date-fns";
 import { ClipboardCheckIcon, CircleAlertIcon, PlayIcon } from "lucide-react";
-import { useState } from "react";
+import { useQueryState } from "nuqs";
+import { Suspense, useState } from "react";
 
+import { TablePagination } from "@/components/table-pagination";
+import { PAGE_SIZE, pageParam, paginate } from "@/lib/pagination";
 import { PageHeader } from "@/components/page-header";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { ReviewDialog } from "@/components/review/review-dialog";
@@ -38,9 +41,21 @@ import {
 type Session = { queue: ReviewItem[]; startIndex: number; key: number };
 
 export default function ReviewPage() {
+  return (
+    <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+      <Review />
+    </Suspense>
+  );
+}
+
+function Review() {
+  const [page] = useQueryState("page", pageParam);
   const queueQuery = useQuery(reviewQueueQueryOptions);
   const [session, setSession] = useState<Session | null>(null);
   const items = queueQuery.data ?? [];
+  // The table shows 50 at a time; a review session still walks the whole queue.
+  const shown = paginate(items, page);
+  const offset = (shown.page - 1) * PAGE_SIZE;
   const unknownSenders = items.filter((item) => !item.tenant?.full_name).length;
 
   function start(startIndex: number, queue = items) {
@@ -110,56 +125,62 @@ export default function ReviewPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.map((item, index) => (
-                  <TableRow key={item.id} className="cursor-pointer" onClick={() => start(index)}>
-                    <TableCell className="pl-4 text-muted-foreground tabular-nums">
-                      {index + 1}
-                    </TableCell>
-                    <TableCell className="max-w-64">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate font-medium">
-                          {item.tenant?.full_name ? tenantLabel(item.tenant) : item.tenant_name}
-                        </span>
-                        {item.tenant?.full_name ? null : (
-                          <Badge variant="warning-light">Unknown</Badge>
+                {shown.rows.map((item, rowIndex) => {
+                  const index = offset + rowIndex;
+                  return (
+                    <TableRow key={item.id} className="cursor-pointer" onClick={() => start(index)}>
+                      <TableCell className="pl-4 text-muted-foreground tabular-nums">
+                        {index + 1}
+                      </TableCell>
+                      <TableCell className="max-w-64">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate font-medium">
+                            {item.tenant?.full_name ? tenantLabel(item.tenant) : item.tenant_name}
+                          </span>
+                          {item.tenant?.full_name ? null : (
+                            <Badge variant="warning-light">Unknown</Badge>
+                          )}
+                        </div>
+                        <div className="text-xs text-muted-foreground tabular-nums">
+                          {item.inbound_message?.from_phone ?? item.tenant_phone ?? "No phone"}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">
+                        {formatAmount(item.amount, item.currency)}
+                      </TableCell>
+                      <TableCell>
+                        <code className="font-mono text-xs">
+                          {item.transaction_reference ?? "—"}
+                        </code>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {formatDistanceToNowStrict(
+                          new Date(item.inbound_message?.received_at ?? item.created_at),
+                          { addSuffix: true },
                         )}
-                      </div>
-                      <div className="text-xs text-muted-foreground tabular-nums">
-                        {item.inbound_message?.from_phone ?? item.tenant_phone ?? "No phone"}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right font-medium tabular-nums">
-                      {formatAmount(item.amount, item.currency)}
-                    </TableCell>
-                    <TableCell>
-                      <code className="font-mono text-xs">{item.transaction_reference ?? "—"}</code>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {formatDistanceToNowStrict(
-                        new Date(item.inbound_message?.received_at ?? item.created_at),
-                        { addSuffix: true },
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <PaymentStatusBadge status={item.status} />
-                    </TableCell>
-                    <TableCell className="pr-4 text-right">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          start(index);
-                        }}
-                      >
-                        Review from here
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                      </TableCell>
+                      <TableCell>
+                        <PaymentStatusBadge status={item.status} />
+                      </TableCell>
+                      <TableCell className="pr-4 text-right">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            start(index);
+                          }}
+                        >
+                          Review from here
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           ) : null}
+          <TablePagination page={shown.page} total={shown.total} />
         </CardContent>
       </Card>
 

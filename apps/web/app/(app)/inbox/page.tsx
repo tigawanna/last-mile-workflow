@@ -6,6 +6,8 @@ import { CircleAlertIcon, InboxIcon, MessageSquarePlusIcon, RotateCwIcon } from 
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Suspense, useState } from "react";
 
+import { TablePagination } from "@/components/table-pagination";
+import { pageParam } from "@/lib/pagination";
 import { CaptureHealthAlert } from "@/components/capture-health-alert";
 import { InboundDetailDialog } from "@/components/inbound-detail-dialog";
 import { processingStatusMeta, ProcessingStatusBadge } from "@/components/message-source";
@@ -84,7 +86,8 @@ function Inbox() {
   const [paymentId, setPaymentId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Payment | null | undefined>(undefined);
   const { isAdmin } = useCurrentProfile();
-  const messagesQuery = useQuery(inboundMessagesQueryOptions(status));
+  const [page, setPage] = useQueryState("page", pageParam);
+  const messagesQuery = useQuery(inboundMessagesQueryOptions(status, page));
   const healthQuery = useQuery(captureHealthQueryOptions);
   const retry = useMutation({
     ...retryInboundMutationOptions,
@@ -92,7 +95,12 @@ function Inbox() {
   });
 
   const health = healthQuery.data;
-  const messages = messagesQuery.data ?? [];
+  const messages = messagesQuery.data?.rows ?? [];
+
+  function showStatus(next: InboundStatusFilter) {
+    void setStatus(next);
+    void setPage(null);
+  }
   // Keep the open message current as Realtime refetches the list.
   const openMessage = selected
     ? (messages.find((message) => message.id === selected.id) ?? selected)
@@ -114,7 +122,7 @@ function Inbox() {
       <CaptureHealthAlert
         action={
           status === "failed" ? null : (
-            <Button size="sm" variant="outline" onClick={() => void setStatus("failed")}>
+            <Button size="sm" variant="outline" onClick={() => showStatus("failed")}>
               Show failed
             </Button>
           )
@@ -137,7 +145,7 @@ function Inbox() {
       ) : null}
 
       <Card className="gap-0 py-0">
-        <Tabs value={status} onValueChange={(next: InboundStatusFilter) => void setStatus(next)}>
+        <Tabs value={status} onValueChange={showStatus}>
           <div className="overflow-x-auto overflow-y-hidden border-b px-4 pt-2">
             <TabsList variant="line" className="h-10">
               {inboundStatusValues.map((value) => (
@@ -261,6 +269,10 @@ function Inbox() {
               </TableBody>
             </Table>
           ) : null}
+          <TablePagination
+            page={messagesQuery.data?.page ?? page}
+            total={messagesQuery.data?.total ?? 0}
+          />
         </CardContent>
       </Card>
 

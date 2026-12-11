@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { CommandPaletteMenuItem } from "@/components/command-palette";
 import { DashboardSidebarUser } from "@/components/dashboard-sidebar-user";
 import { DevToolsMenuItem } from "@/components/dev/dev-tools-sheet";
 import {
@@ -181,6 +182,7 @@ export function AppSidebar({
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ) : null}
+              <CommandPaletteMenuItem />
               {isMobile ? null : (
                 <SidebarMenuItem>
                   <SidebarMenuButton
