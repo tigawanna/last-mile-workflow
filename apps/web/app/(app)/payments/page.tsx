@@ -170,7 +170,7 @@ function Payments() {
         </Alert>
       ) : null}
 
-      <Card className="gap-0 py-0">
+      <Card className="gap-0 overflow-clip py-0">
         <ListToolbar
           search={{
             value: search,

@@ -1,6 +1,7 @@
 import { keepPreviousData, mutationOptions, queryOptions } from "@tanstack/react-query";
 
 import type { PaymentFormValues } from "@/lib/payment-form";
+import { ilikeAny } from "@/lib/search-filter";
 import { clampPage, pageRange, type Page } from "@/lib/pagination";
 import {
   paymentViewStatuses,
@@ -44,13 +45,7 @@ export type PaymentSummary = {
 
 export const PAYMENT_PROOF_BUCKET = "payment-proof";
 
-/** Turns search box text into an ilike pattern, dropping characters that are syntax in PostgREST's `or=(...)` filter. */
-function searchPattern(search: string): string | null {
-  const term = search.replace(/[^\p{L}\p{N}\s+.@-]/gu, " ").trim();
-  return term ? `%${term}%` : null;
-}
-
-const searchColumns = [
+export const paymentSearchColumns = [
   "tenant_name",
   "tenant_phone",
   "property_name",
@@ -78,9 +73,8 @@ function filterPayments<Q extends PaymentFilterable>(
   if (since) next = next.gte("created_at", since.toISOString());
   if (filters.method !== "all") next = next.eq("payment_method", filters.method);
   if (filters.tenantPhone) next = next.eq("tenant_phone", filters.tenantPhone);
-  const pattern = searchPattern(filters.search);
-  if (pattern)
-    next = next.or(searchColumns.map((column) => `${column}.ilike.${pattern}`).join(","));
+  const search = ilikeAny(paymentSearchColumns, filters.search);
+  if (search) next = next.or(search);
   if (view !== "all") next = next.in("status", paymentViewStatuses[view]);
   // Each method returns the same builder, so the original type still holds.
   return next as Q;
@@ -143,9 +137,10 @@ export function paymentViewCountsQueryOptions(filters: PaymentFilters) {
 }
 
 /** The most recent payments for the overview table. */
-export function recentPaymentsQueryOptions(period: Period, limit: number) {
+export function recentPaymentsQueryOptions(period: Period, search: string, limit: number) {
   return queryOptions({
-    queryKey: [...queryKeys.payments, "recent", period, limit],
+    queryKey: [...queryKeys.payments, "recent", period, search, limit],
+    placeholderData: keepPreviousData,
     queryFn: async (): Promise<Payment[]> => {
       const supabase = getSupabaseBrowserClient();
       let query = supabase
@@ -153,8 +148,7 @@ export function recentPaymentsQueryOptions(period: Period, limit: number) {
         .select("*")
         .order("created_at", { ascending: false })
         .limit(limit);
-      const since = periodStart(period);
-      if (since) query = query.gte("created_at", since.toISOString());
+      query = filterPayments(query, { period, method: "all", tenantPhone: null, search }, "all");
       const { data, error } = await query;
       if (error) throw new Error(error.message);
       return data ?? [];

@@ -2,7 +2,13 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { CircleAlertIcon, InboxIcon, MessageSquarePlusIcon, RotateCwIcon } from "lucide-react";
+import {
+  CircleAlertIcon,
+  InboxIcon,
+  MessageSquarePlusIcon,
+  PencilLineIcon,
+  RotateCwIcon,
+} from "lucide-react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Suspense, useState } from "react";
 
@@ -84,6 +90,7 @@ function Inbox() {
   const [status, setStatus] = useQueryState("status", statusParam);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [selected, setSelected] = useState<InboundMessage | null>(null);
+  const [enterOnOpen, setEnterOnOpen] = useState(false);
   const [paymentId, setPaymentId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Payment | null | undefined>(undefined);
   const { isAdmin } = useCurrentProfile();
@@ -147,7 +154,7 @@ function Inbox() {
         </Alert>
       ) : null}
 
-      <Card className="gap-0 py-0">
+      <Card className="gap-0 overflow-clip py-0">
         <ListToolbar
           search={{
             value: search,
@@ -258,10 +265,23 @@ function Inbox() {
                           View payment
                         </Button>
                       ) : null}
-                      {["failed", "pending", "ignored"].includes(message.processing_status) ? (
+                      {message.processing_status === "failed" && !message.payment_id ? (
                         <Button
                           size="sm"
                           variant="outline"
+                          onClick={() => {
+                            setEnterOnOpen(true);
+                            setSelected(message);
+                          }}
+                        >
+                          <PencilLineIcon data-icon="inline-start" />
+                          Enter manually
+                        </Button>
+                      ) : null}
+                      {["failed", "pending", "ignored"].includes(message.processing_status) ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
                           disabled={retry.isPending && retry.variables === message.id}
                           onClick={() => retry.mutate(message.id)}
                         >
@@ -288,6 +308,7 @@ function Inbox() {
         onOpenChange={(open) => {
           if (!open) {
             setSelected(null);
+            setEnterOnOpen(false);
             retry.reset();
           }
         }}
@@ -298,6 +319,7 @@ function Inbox() {
         onRetry={(id) => retry.mutate(id)}
         retrying={retry.isPending}
         retryError={retry.error}
+        startEntering={enterOnOpen}
       />
       <PaymentDetailDialog
         paymentId={paymentId}

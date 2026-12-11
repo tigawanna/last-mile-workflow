@@ -2,12 +2,14 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNowStrict } from "date-fns";
-import { ClipboardCheckIcon, CircleAlertIcon, PlayIcon } from "lucide-react";
-import { useQueryState } from "nuqs";
+import { ClipboardCheckIcon, CircleAlertIcon, PlayIcon, SearchIcon } from "lucide-react";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Suspense, useState } from "react";
 
+import { ListToolbar } from "@/components/list-toolbar";
+import { useListSearch } from "@/hooks/use-list-search";
 import { TablePagination } from "@/components/table-pagination";
-import { PAGE_SIZE, pageParam, paginate } from "@/lib/pagination";
+import { PAGE_SIZE, pageParam } from "@/lib/pagination";
 import { PageHeader } from "@/components/page-header";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { ReviewDialog } from "@/components/review/review-dialog";
@@ -34,9 +36,21 @@ import {
 } from "@/components/ui/table";
 import { formatAmount } from "@/lib/payment-views";
 import {
+  reviewFilterValues,
+  reviewQueueCountsQueryOptions,
   reviewQueueQueryOptions,
+  type ReviewFilter,
   type ReviewItem,
 } from "@/src/data-access-layer/review/review-query-options";
+
+const reviewFilterParam = parseAsStringLiteral(reviewFilterValues).withDefault("all");
+
+const reviewFilterLabels: Record<ReviewFilter, string> = {
+  all: "All waiting",
+  needs_review: "Needs review",
+  received: "Received",
+  unknown: "Unknown senders",
+};
 
 type Session = { queue: ReviewItem[]; startIndex: number; key: number };
 
@@ -49,14 +63,21 @@ export default function ReviewPage() {
 }
 
 function Review() {
-  const [page] = useQueryState("page", pageParam);
-  const queueQuery = useQuery(reviewQueueQueryOptions);
+  const [page, setPage] = useQueryState("page", pageParam);
+  const [show, setShow] = useQueryState("show", reviewFilterParam);
+  const { text: search, setText: setSearch, term: searchTerm, searching } = useListSearch();
+  const queueQuery = useQuery(reviewQueueQueryOptions(show, searchTerm, page));
+  const countsQuery = useQuery(reviewQueueCountsQueryOptions(searchTerm));
+  // Search and filter run in the database; each page holds up to 50.
+  const items = queueQuery.data?.rows ?? [];
+  const total = queueQuery.data?.total ?? 0;
+  const currentPage = queueQuery.data?.page ?? 1;
+  const offset = (currentPage - 1) * PAGE_SIZE;
+  const counts = countsQuery.data;
+  const waiting = counts?.all;
+  const unknownSenders = counts?.unknown ?? 0;
+  const filtered = show !== "all" || searchTerm.trim() !== "";
   const [session, setSession] = useState<Session | null>(null);
-  const items = queueQuery.data ?? [];
-  // The table shows 50 at a time; a review session still walks the whole queue.
-  const shown = paginate(items, page);
-  const offset = (shown.page - 1) * PAGE_SIZE;
-  const unknownSenders = items.filter((item) => !item.tenant?.full_name).length;
 
   function start(startIndex: number, queue = items) {
     if (queue.length === 0) return;
@@ -70,12 +91,12 @@ function Review() {
         description={
           queueQuery.isPending
             ? "Loading queue…"
-            : `${items.length} waiting, oldest first${unknownSenders ? ` · ${unknownSenders} from unknown numbers` : ""}`
+            : `${waiting ?? total} waiting, oldest first${unknownSenders ? ` · ${unknownSenders} from unknown numbers` : ""}`
         }
         actions={
           <Button onClick={() => start(0)} disabled={items.length === 0}>
             <PlayIcon data-icon="inline-start" />
-            Start review
+            {filtered ? `Review these ${items.length}` : "Start review"}
           </Button>
         }
       />
@@ -87,7 +108,33 @@ function Review() {
         </Alert>
       ) : null}
 
-      <Card className="py-0">
+      <Card className="gap-0 overflow-clip py-0">
+        <ListToolbar
+          search={{
+            value: search,
+            onChange: (value) => {
+              void setSearch(value || null);
+              void setPage(null);
+            },
+            placeholder: "Sender, phone, M-Pesa code",
+            label: "Search the review queue",
+            searching,
+          }}
+          filter={{
+            label: "Filter the review queue",
+            value: show,
+            options: reviewFilterValues.map((filter) => ({
+              value: filter,
+              label: reviewFilterLabels[filter],
+              count: counts?.[filter],
+              tone: filter === "unknown" ? "warning" : undefined,
+            })),
+            onChange: (next) => {
+              void setShow(next);
+              void setPage(null);
+            },
+          }}
+        />
         <CardContent className="px-0">
           {queueQuery.isPending ? (
             <div className="flex flex-col gap-2 p-4">
@@ -96,7 +143,18 @@ function Review() {
               ))}
             </div>
           ) : null}
-          {!queueQuery.isPending && items.length === 0 ? (
+          {!queueQuery.isPending && filtered && items.length === 0 ? (
+            <Empty className="min-h-64">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <SearchIcon />
+                </EmptyMedia>
+                <EmptyTitle>No matches</EmptyTitle>
+                <EmptyDescription>Nothing waiting matches this search and filter.</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : null}
+          {!queueQuery.isPending && !filtered && items.length === 0 ? (
             <Empty className="min-h-72">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -125,10 +183,14 @@ function Review() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {shown.rows.map((item, rowIndex) => {
+                {items.map((item, rowIndex) => {
                   const index = offset + rowIndex;
                   return (
-                    <TableRow key={item.id} className="cursor-pointer" onClick={() => start(index)}>
+                    <TableRow
+                      key={item.id}
+                      className="cursor-pointer"
+                      onClick={() => start(rowIndex)}
+                    >
                       <TableCell className="pl-4 text-muted-foreground tabular-nums">
                         {index + 1}
                       </TableCell>
@@ -168,7 +230,7 @@ function Review() {
                           variant="outline"
                           onClick={(event) => {
                             event.stopPropagation();
-                            start(index);
+                            start(rowIndex);
                           }}
                         >
                           Review from here
@@ -180,7 +242,7 @@ function Review() {
               </TableBody>
             </Table>
           ) : null}
-          <TablePagination page={shown.page} total={shown.total} />
+          <TablePagination page={currentPage} total={total} />
         </CardContent>
       </Card>
 
@@ -189,7 +251,7 @@ function Review() {
           key={session.key}
           queue={session.queue}
           startIndex={session.startIndex}
-          remainingCount={items.length}
+          remainingCount={total}
           onClose={() => setSession(null)}
           onRestart={() => start(0)}
         />

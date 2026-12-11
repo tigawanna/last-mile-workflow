@@ -1,5 +1,7 @@
 import "server-only";
 
+import { ApiError } from "@/lib/api-auth";
+import type { PaymentInsert } from "@/lib/supabase";
 import type { AdminClient } from "@/lib/supabase-admin";
 
 import { looksLikeMpesa, parseMpesaPaybill } from "./mpesa";
@@ -227,4 +229,94 @@ export async function processInboundMessage(
       error: error instanceof Error ? error.message : "Unexpected processing error.",
     });
   }
+}
+
+export type ManualPaymentInput = {
+  amount: number;
+  transactionReference: string | null;
+  paymentDate: string;
+  paymentMethod: PaymentInsert["payment_method"];
+};
+
+/**
+ * A person typed the payment in from a message the parser could not read. Creates the
+ * payment (it still goes to the review queue), links it to the message and marks the
+ * message captured. A message that already has a payment is refused.
+ */
+export async function capturePaymentManually(
+  admin: AdminClient,
+  messageId: string,
+  input: ManualPaymentInput,
+  userId: string,
+): Promise<ProcessingResult> {
+  const { data: message, error: loadError } = await admin
+    .from("inbound_messages")
+    .select("*")
+    .eq("id", messageId)
+    .single();
+  if (loadError || !message) {
+    throw new Error(`Inbound message not found: ${loadError?.message ?? messageId}`);
+  }
+  if (message.payment_id) {
+    throw new ApiError(409, "This message already has a payment. Open that instead.");
+  }
+
+  const tenant = await findOrCreateTenant(admin, message.from_phone, message.from_name);
+  const reference = input.transactionReference?.trim().toUpperCase() || null;
+
+  if (reference) {
+    const { data: existing, error: existingError } = await admin
+      .from("payments")
+      .select("id")
+      .ilike("transaction_reference", reference)
+      .limit(1)
+      .maybeSingle();
+    if (existingError) throw new Error(`Duplicate check failed: ${existingError.message}`);
+    if (existing) {
+      throw new ApiError(409, `A payment with code ${reference} already exists.`);
+    }
+  }
+
+  const { data: payment, error: insertError } = await admin
+    .from("payments")
+    .insert({
+      tenant_id: tenant.id,
+      tenant_name: tenant.full_name ?? message.from_name ?? message.from_phone,
+      tenant_phone: message.from_phone,
+      property_name: tenant.property_name,
+      unit: tenant.unit,
+      amount: input.amount,
+      currency: "KES",
+      payment_method: input.paymentMethod,
+      transaction_reference: reference,
+      payment_date: input.paymentDate,
+      rent_period: firstOfMonth(input.paymentDate),
+      status: tenant.full_name ? "received" : "needs_review",
+      inbound_message_id: message.id,
+      // `extracted` stays empty: the parser read nothing; these values came from a person.
+      extraction_method: "manual",
+      created_by: userId,
+    })
+    .select("id")
+    .single();
+  if (insertError) {
+    if (insertError.code === "23505") {
+      throw new ApiError(409, `A payment with code ${reference} already exists.`);
+    }
+    throw new Error(`Could not create payment: ${insertError.message}`);
+  }
+
+  const { error: updateError } = await admin
+    .from("inbound_messages")
+    .update({
+      processing_status: "processed",
+      processing_error: null,
+      payment_id: payment.id,
+      tenant_id: tenant.id,
+      captured_by: userId,
+    })
+    .eq("id", messageId);
+  if (updateError) throw new Error(`Could not update inbound message: ${updateError.message}`);
+
+  return { messageId, status: "processed", paymentId: payment.id, error: null };
 }

@@ -1,13 +1,17 @@
-import { mutationOptions, queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, mutationOptions, queryOptions } from "@tanstack/react-query";
 
+import { clampPage, pageRange, type Page } from "@/lib/pagination";
 import { paymentViewStatuses } from "@/lib/payment-views";
+import { ilikeAny } from "@/lib/search-filter";
 import {
   getSupabaseBrowserClient,
   type InboundMessage,
   type Payment,
   type PaymentReview,
+  type PaymentStatus,
   type Tenant,
 } from "@/lib/supabase";
+import { paymentSearchColumns } from "@/src/data-access-layer/payments/payments-query-options";
 import { queryKeys } from "@/src/data-access-layer/query-keys";
 
 export type ReviewItem = Payment & {
@@ -39,24 +43,94 @@ export type ReviewDecisionInput = {
   note?: string;
 };
 
-/** Unverified payments, oldest first: the order they arrived in. */
-export const reviewQueueQueryOptions = queryOptions({
-  queryKey: [...queryKeys.payments, "review-queue"],
-  queryFn: async (): Promise<ReviewItem[]> => {
-    const supabase = getSupabaseBrowserClient();
-    const { data, error } = await supabase
-      .from("payments")
-      .select(
-        `*,
-        inbound_message:inbound_messages!payments_inbound_message_id_fkey(id, body, from_phone, from_name, received_at, message_type, is_forwarded, channel),
-        tenant:tenants(id, full_name, phone_e164, whatsapp_name, property_name, unit)`,
-      )
-      .in("status", paymentViewStatuses.unverified)
-      .order("created_at", { ascending: true });
-    if (error) throw new Error(error.message);
-    return data ?? [];
-  },
-});
+export const reviewFilterValues = ["all", "needs_review", "received", "unknown"] as const;
+export type ReviewFilter = (typeof reviewFilterValues)[number];
+
+const reviewItemColumns = `*,
+  inbound_message:inbound_messages!payments_inbound_message_id_fkey(id, body, from_phone, from_name, received_at, message_type, is_forwarded, channel),
+  tenant:tenants(id, full_name, phone_e164, whatsapp_name, property_name, unit)`;
+
+// "Unknown senders" needs an inner join so the tenant's missing name can filter payments.
+const unknownSenderColumns = reviewItemColumns.replace("tenant:tenants(", "tenant:tenants!inner(");
+
+type ReviewFilterable = {
+  in(column: "status", values: readonly PaymentStatus[]): ReviewFilterable;
+  eq(column: "status", value: PaymentStatus): ReviewFilterable;
+  is(column: "tenant.full_name", value: null): ReviewFilterable;
+  or(filters: string): ReviewFilterable;
+};
+
+function filterQueue<Q extends ReviewFilterable>(query: Q, show: ReviewFilter, search: string): Q {
+  let next: ReviewFilterable = query.in("status", paymentViewStatuses.unverified);
+  if (show === "needs_review" || show === "received") next = next.eq("status", show);
+  if (show === "unknown") next = next.is("tenant.full_name", null);
+  const searchFilter = ilikeAny(paymentSearchColumns, search);
+  if (searchFilter) next = next.or(searchFilter);
+  // Each method returns the same builder, so the original type still holds.
+  return next as Q;
+}
+
+/** One page of unverified payments, oldest first: the order they arrived in. */
+export function reviewQueueQueryOptions(show: ReviewFilter, search: string, page: number) {
+  return queryOptions({
+    queryKey: [...queryKeys.payments, "review-queue", show, search, page],
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<Page<ReviewItem>> => {
+      const supabase = getSupabaseBrowserClient();
+      const columns = show === "unknown" ? unknownSenderColumns : reviewItemColumns;
+      const fetchPage = (target: number) => {
+        const { from, to } = pageRange(target);
+        const query = supabase
+          .from("payments")
+          .select(columns, { count: "exact" })
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true });
+        return filterQueue(query, show, search)
+          .range(from, to)
+          .overrideTypes<ReviewItem[], { merge: false }>();
+      };
+
+      let current = Math.max(1, page);
+      let { data, count, error } = await fetchPage(current);
+      // Past the last page (the queue shrank as payments were reviewed): show the last page.
+      if (error?.code === "PGRST103") {
+        const head = await filterQueue(
+          supabase.from("payments").select(columns, { count: "exact", head: true }),
+          show,
+          search,
+        );
+        current = clampPage(current, head.count ?? 0);
+        ({ data, count, error } = await fetchPage(current));
+      }
+      if (error) throw new Error(error.message);
+      return { rows: data ?? [], total: count ?? 0, page: current };
+    },
+  });
+}
+
+/** How many waiting payments each filter would show, under the current search. */
+export function reviewQueueCountsQueryOptions(search: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.payments, "review-queue-counts", search],
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<Record<ReviewFilter, number>> => {
+      const supabase = getSupabaseBrowserClient();
+      const entries = await Promise.all(
+        reviewFilterValues.map(async (show) => {
+          const columns = show === "unknown" ? "id, tenant:tenants!inner(id, full_name)" : "id";
+          const { count, error } = await filterQueue(
+            supabase.from("payments").select(columns, { count: "exact", head: true }),
+            show,
+            search,
+          );
+          if (error) throw new Error(error.message);
+          return [show, count ?? 0] as const;
+        }),
+      );
+      return Object.fromEntries(entries) as Record<ReviewFilter, number>;
+    },
+  });
+}
 
 export const reviewPaymentMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.payments, "review"],

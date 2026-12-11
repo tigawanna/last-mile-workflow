@@ -81,3 +81,31 @@ export function parseMpesaPaybill(text: string): MpesaPaybillConfirmation | null
 export function looksLikeMpesa(text: string): boolean {
   return /m-?pesa/i.test(text) || (/\bconfirmed\b/i.test(text) && /\bksh\s?[\d,]/i.test(text));
 }
+
+export type GuessedPaymentFields = {
+  transactionCode: string | null;
+  amount: number | null;
+  paymentDate: string | null;
+};
+
+/**
+ * Best-effort guesses for prefilling the manual entry form when the paybill pattern fails
+ * (Buy Goods, Send Money, a garbled forward). Each field is independent and may be null;
+ * a person checks every value before saving.
+ */
+export function guessPaymentFields(text: string | null | undefined): GuessedPaymentFields {
+  const normalized = (text ?? "").replace(/\s+/g, " ").trim();
+  const code = /\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{10}\b/.exec(normalized)?.[0] ?? null;
+  const amount = parseKsh(/Ksh\s?([\d,]+(?:\.\d{1,2})?)/i.exec(normalized)?.[1]);
+  const dateMatch = /\bon (\d{1,2})\/(\d{1,2})\/(\d{2,4})\b/i.exec(normalized);
+  let paymentDate: string | null = null;
+  if (dateMatch) {
+    const [, day, month, yearText] = dateMatch;
+    const year = Number(yearText) < 100 ? 2000 + Number(yearText) : Number(yearText);
+    const date = new Date(Date.UTC(year, Number(month) - 1, Number(day)));
+    if (date.getUTCDate() === Number(day) && date.getUTCMonth() === Number(month) - 1) {
+      paymentDate = `${year}-${pad(Number(month))}-${pad(Number(day))}`;
+    }
+  }
+  return { transactionCode: code, amount: amount && amount > 0 ? amount : null, paymentDate };
+}

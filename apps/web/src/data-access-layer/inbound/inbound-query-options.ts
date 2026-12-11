@@ -2,6 +2,7 @@ import { keepPreviousData, mutationOptions, queryOptions } from "@tanstack/react
 
 import { getSupabaseBrowserClient, type InboundMessage } from "@/lib/supabase";
 import { postJson } from "@/src/data-access-layer/api";
+import { ilikeAny } from "@/lib/search-filter";
 import { clampPage, pageRange, type Page } from "@/lib/pagination";
 import { queryKeys } from "@/src/data-access-layer/query-keys";
 
@@ -38,19 +39,8 @@ export type CaptureHealth = {
   receivedToday: number;
 };
 
-/** Drops characters that are syntax in PostgREST's `or=(...)` filter. */
-function searchPattern(search: string): string | null {
-  const term = search.replace(/[^\p{L}\p{N}\s+.@-]/gu, " ").trim();
-  return term ? `%${term}%` : null;
-}
-
 function searchOrFilter(search: string): string | null {
-  const pattern = searchPattern(search);
-  return pattern
-    ? ["from_name", "from_phone", "body", "provider_message_id"]
-        .map((column) => `${column}.ilike.${pattern}`)
-        .join(",")
-    : null;
+  return ilikeAny(["from_name", "from_phone", "body", "provider_message_id"], search);
 }
 
 /** Message counts for each status in the filter menu, under the current search. */
@@ -145,6 +135,21 @@ export const captureHealthQueryOptions = queryOptions({
 export const manualCaptureMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.inbound, "manual-capture"],
   mutationFn: (input: ManualCaptureInput) => postJson<ProcessingResult>("/api/inbound", input),
+});
+
+export type ManualPaymentInput = {
+  messageId: string;
+  amount: number;
+  transaction_reference: string | null;
+  payment_date: string;
+  payment_method: string;
+};
+
+/** Creates the payment by hand for a message the parser could not read. */
+export const manualPaymentMutationOptions = mutationOptions({
+  mutationKey: [...queryKeys.inbound, "manual-payment"],
+  mutationFn: ({ messageId, ...input }: ManualPaymentInput) =>
+    postJson<ProcessingResult>(`/api/inbound/${encodeURIComponent(messageId)}/payment`, input),
 });
 
 export const retryInboundMutationOptions = mutationOptions({

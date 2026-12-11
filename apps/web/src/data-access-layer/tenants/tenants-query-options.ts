@@ -1,6 +1,7 @@
-import { mutationOptions, queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, mutationOptions, queryOptions } from "@tanstack/react-query";
 
 import { normalizePhone } from "@/lib/phone";
+import { ilikeAny } from "@/lib/search-filter";
 import { paymentViewStatuses } from "@/lib/payment-views";
 import { getSupabaseBrowserClient, type Payment, type Tenant } from "@/lib/supabase";
 import { monthKey } from "@/lib/tenant-balance";
@@ -17,35 +18,67 @@ export type TenantFormValues = {
   rent_start_date: string;
 };
 
-export const tenantsQueryOptions = queryOptions({
-  queryKey: [...queryKeys.tenants, "list"],
-  queryFn: async (): Promise<TenantWithMonth[]> => {
-    const supabase = getSupabaseBrowserClient();
-    const [tenants, payments] = await Promise.all([
-      supabase
-        .from("tenants")
-        .select("*")
-        .order("full_name", { ascending: true, nullsFirst: true }),
-      supabase
-        .from("payments")
-        .select("tenant_id, amount")
-        .eq("rent_period", monthKey(new Date()))
-        .in("status", paymentViewStatuses.verified)
-        .not("tenant_id", "is", null),
-    ]);
-    if (tenants.error) throw new Error(tenants.error.message);
-    if (payments.error) throw new Error(payments.error.message);
+const tenantSearchColumns = [
+  "full_name",
+  "whatsapp_name",
+  "phone_e164",
+  "property_name",
+  "unit",
+] as const;
 
-    const paid = new Map<string, number>();
-    for (const row of payments.data ?? []) {
-      if (row.tenant_id) paid.set(row.tenant_id, (paid.get(row.tenant_id) ?? 0) + row.amount);
-    }
-    return (tenants.data ?? []).map((tenant) => ({
-      ...tenant,
-      verifiedThisMonth: paid.get(tenant.id) ?? 0,
-    }));
-  },
-});
+/**
+ * Tenants matching `search` (searched in the database), each with what they have paid
+ * and had verified for the current month.
+ */
+export function tenantListQueryOptions(search: string) {
+  return queryOptions({
+    queryKey: [...queryKeys.tenants, "list", search],
+    placeholderData: keepPreviousData,
+    queryFn: () => fetchTenants(search),
+  });
+}
+
+/** Every tenant; for pickers that filter as you type. */
+export const tenantsQueryOptions = tenantListQueryOptions("");
+
+async function fetchTenants(search: string): Promise<TenantWithMonth[]> {
+  const supabase = getSupabaseBrowserClient();
+  let tenantsQuery = supabase
+    .from("tenants")
+    .select("*")
+    .order("full_name", { ascending: true, nullsFirst: true });
+  const searchFilter = ilikeAny(tenantSearchColumns, search);
+  // A phone typed in any format (07…, 254…, +254…) also matches the stored number and
+  // the tenant's alternate numbers.
+  const phone = normalizePhone(search);
+  if (searchFilter) {
+    tenantsQuery = tenantsQuery.or(
+      phone
+        ? `${searchFilter},phone_e164.eq.${phone},alternate_phones.cs.{${phone}}`
+        : searchFilter,
+    );
+  }
+  const [tenants, payments] = await Promise.all([
+    tenantsQuery,
+    supabase
+      .from("payments")
+      .select("tenant_id, amount")
+      .eq("rent_period", monthKey(new Date()))
+      .in("status", paymentViewStatuses.verified)
+      .not("tenant_id", "is", null),
+  ]);
+  if (tenants.error) throw new Error(tenants.error.message);
+  if (payments.error) throw new Error(payments.error.message);
+
+  const paid = new Map<string, number>();
+  for (const row of payments.data ?? []) {
+    if (row.tenant_id) paid.set(row.tenant_id, (paid.get(row.tenant_id) ?? 0) + row.amount);
+  }
+  return (tenants.data ?? []).map((tenant) => ({
+    ...tenant,
+    verifiedThisMonth: paid.get(tenant.id) ?? 0,
+  }));
+}
 
 export function tenantDashboardQueryOptions(tenantId: string | null) {
   return queryOptions({

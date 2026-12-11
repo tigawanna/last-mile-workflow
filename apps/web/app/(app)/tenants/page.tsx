@@ -69,6 +69,7 @@ import {
   emptyTenantForm,
   saveTenantMutationOptions,
   tenantToForm,
+  tenantListQueryOptions,
   tenantsQueryOptions,
   type TenantFormValues,
   type TenantWithMonth,
@@ -124,8 +125,9 @@ function filterHref(filter: TenantFilter) {
 function Tenants() {
   const [show, setShow] = useQueryState("show", tenantFilterParam);
   const queryClient = useQueryClient();
-  const tenantsQuery = useQuery(tenantsQueryOptions);
   const { text: search, setText: setSearch, term: searchTerm, searching } = useListSearch();
+  const tenantsQuery = useQuery(tenantListQueryOptions(searchTerm));
+  const allTenantsQuery = useQuery(tenantsQueryOptions);
   const [page, setPage] = useQueryState("page", pageParam);
   const [editing, setEditing] = useState<TenantWithMonth | null | undefined>(undefined);
   const saveTenant = useMutation({
@@ -140,9 +142,11 @@ function Tenants() {
   });
 
   const tenants = tenantsQuery.data ?? [];
-  const named = tenants.filter((tenant) => tenant.full_name && tenant.active);
+  // The summary cards describe every tenant, whatever is typed in the search box.
+  const everyone = allTenantsQuery.data ?? [];
+  const named = everyone.filter((tenant) => tenant.full_name && tenant.active);
   const paid = named.filter((tenant) => monthStatus(tenant)?.label === "Paid").length;
-  const unnamed = tenants.length - tenants.filter((tenant) => tenant.full_name).length;
+  const unnamed = everyone.length - everyone.filter((tenant) => tenant.full_name).length;
   const term = searchTerm.trim().toLowerCase();
   const counts = Object.fromEntries(
     tenantFilterValues.map((filter) => [
@@ -150,22 +154,9 @@ function Tenants() {
       tenants.filter((tenant) => matchesFilter(tenant, filter)).length,
     ]),
   ) as Record<TenantFilter, number>;
-  const visible = tenants
-    .filter((tenant) => matchesFilter(tenant, show))
-    .filter((tenant) =>
-      [
-        tenant.full_name,
-        tenant.whatsapp_name,
-        tenant.phone_e164,
-        tenant.property_name,
-        tenant.unit,
-        ...tenant.alternate_phones,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(term),
-    );
+  // The search already ran in the database; this only applies the paid/unpaid filter,
+  // which depends on this month's verified total.
+  const visible = tenants.filter((tenant) => matchesFilter(tenant, show));
   const shown = paginate(visible, page);
 
   async function submit(values: TenantFormValues) {
@@ -210,8 +201,8 @@ function Tenants() {
               </Button>
             </CardAction>
             <CardTitle className="flex items-baseline gap-1.5 text-3xl font-semibold tabular-nums">
-              {tenantsQuery.isPending ? <Skeleton className="h-8 w-16" /> : paid}
-              {tenantsQuery.isPending ? null : (
+              {allTenantsQuery.isPending ? <Skeleton className="h-8 w-16" /> : paid}
+              {allTenantsQuery.isPending ? null : (
                 <span className="text-base font-normal text-muted-foreground">
                   of {named.length} tenants
                 </span>
@@ -240,7 +231,7 @@ function Tenants() {
               </Button>
             </CardAction>
             <CardTitle className="text-3xl font-semibold tabular-nums">
-              {tenantsQuery.isPending ? <Skeleton className="h-8 w-16" /> : unnamed}
+              {allTenantsQuery.isPending ? <Skeleton className="h-8 w-16" /> : unnamed}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -259,7 +250,7 @@ function Tenants() {
         </Alert>
       ) : null}
 
-      <Card className="gap-0 py-0">
+      <Card className="gap-0 overflow-clip py-0">
         <ListToolbar
           search={{
             value: search,
@@ -302,7 +293,7 @@ function Tenants() {
                 <EmptyTitle>
                   {tenants.length === 0 ? "No tenants yet" : "No matching tenants"}
                 </EmptyTitle>
-                <EmptyDescription>{emptyDescription(tenants.length, show, term)}</EmptyDescription>
+                <EmptyDescription>{emptyDescription(everyone.length, show, term)}</EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : null}

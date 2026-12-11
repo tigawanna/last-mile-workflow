@@ -37,6 +37,18 @@
       "tags": [],
       "refs": [],
       "createdAt": "2026-12-11T17:19:12.766Z"
+    },
+    {
+      "id": "a_78148129c662547c",
+      "projectId": "p_d62a981a2aec",
+      "name": "og-image.png",
+      "mime": "image/png",
+      "bytes": 94998,
+      "hash": "bf2b46176b11324c941b09497ed8e4d9831e5ac62bfd8bda8444bf0021ddbb07",
+      "kind": "source",
+      "tags": [],
+      "refs": [],
+      "createdAt": "2026-12-11T18:08:06.378Z"
     }
   ],
   "links": []

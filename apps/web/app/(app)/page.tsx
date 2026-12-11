@@ -7,6 +7,7 @@ import { useQueryState } from "nuqs";
 import { Suspense, useState } from "react";
 
 import { CaptureHealthAlert } from "@/components/capture-health-alert";
+import { ListToolbar } from "@/components/list-toolbar";
 import { PageHeader } from "@/components/page-header";
 import { PaymentSheet } from "@/components/payment-sheet";
 import { PaymentsTable } from "@/components/payments-table";
@@ -33,6 +34,7 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentProfile } from "@/hooks/use-current-profile";
+import { useListSearch } from "@/hooks/use-list-search";
 import { useWorkspaceMode } from "@/hooks/use-workspace-mode";
 import { periodDescriptions } from "@/lib/payment-views";
 import { periodParam } from "@/lib/search-params";
@@ -63,12 +65,15 @@ function Overview() {
   const [editing, setEditing] = useState<Payment | null | undefined>(undefined);
 
   const summaryQuery = useQuery(paymentSummaryQueryOptions(period));
-  const recentQuery = useQuery(recentPaymentsQueryOptions(period, RECENT_LIMIT));
+  const { text: search, setText: setSearch, term: searchTerm, searching } = useListSearch();
+  const recentQuery = useQuery(recentPaymentsQueryOptions(period, searchTerm, RECENT_LIMIT));
 
   const summary = summaryQuery.data;
   const error = summaryQuery.error ?? recentQuery.error;
   const paymentsHref = (view?: string) =>
-    `/payments?period=${period}${view ? `&view=${view}` : ""}`;
+    `/payments?period=${period}${view ? `&view=${view}` : ""}${
+      searchTerm.trim() && !view ? `&q=${encodeURIComponent(searchTerm.trim())}` : ""
+    }`;
 
   return (
     <>
@@ -121,11 +126,12 @@ function Overview() {
         />
       </section>
 
-      <Card className="gap-0 pb-0">
+      <Card className="gap-0 overflow-clip pb-0">
         <CardHeader className="pb-4">
           <CardTitle>Latest payments</CardTitle>
           <CardDescription>
-            The {RECENT_LIMIT} most recent captured {periodDescriptions[period]}
+            The {RECENT_LIMIT} most recent{searchTerm.trim() ? " matching the search," : ""}{" "}
+            captured {periodDescriptions[period]}
           </CardDescription>
           <CardAction>
             <Button
@@ -139,7 +145,17 @@ function Overview() {
             </Button>
           </CardAction>
         </CardHeader>
-        <CardContent className="border-t px-0">
+        <ListToolbar
+          search={{
+            value: search,
+            onChange: (value) => void setSearch(value || null),
+            placeholder: "Tenant, phone, property, M-Pesa code",
+            label: "Search latest payments",
+            searching,
+          }}
+          className="border-t"
+        />
+        <CardContent className="px-0">
           <PaymentsTable
             payments={recentQuery.data ?? []}
             loading={recentQuery.isPending}
@@ -151,9 +167,15 @@ function Overview() {
                   <EmptyMedia variant="icon">
                     <ReceiptTextIcon />
                   </EmptyMedia>
-                  <EmptyTitle>No payments {periodDescriptions[period]}</EmptyTitle>
+                  <EmptyTitle>
+                    {searchTerm.trim()
+                      ? "No matching payments"
+                      : `No payments ${periodDescriptions[period]}`}
+                  </EmptyTitle>
                   <EmptyDescription>
-                    Payments appear here as soon as a tenant forwards an M-Pesa message.
+                    {searchTerm.trim()
+                      ? "Try another name, phone number or M-Pesa code, or a longer period."
+                      : "Payments appear here as soon as a tenant forwards an M-Pesa message."}
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
