@@ -44,11 +44,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatAmount, formatPaymentMethod, paymentViewForStatus } from "@/lib/payment-views";
-import type { Payment, PaymentStatus } from "@/lib/supabase";
-import {
-  deletePaymentMutationOptions,
-  setPaymentStatusMutationOptions,
-} from "@/src/data-access-layer/payments/payments-query-options";
+import type { Payment } from "@/lib/supabase";
+import { deletePaymentMutationOptions } from "@/src/data-access-layer/payments/payments-query-options";
+import { reviewPaymentMutationOptions } from "@/src/data-access-layer/review/review-query-options";
 import { queryKeys } from "@/src/data-access-layer/query-keys";
 
 export function PaymentsTable({
@@ -77,7 +75,7 @@ export function PaymentsTable({
   }
 
   const setStatus = useMutation({
-    ...setPaymentStatusMutationOptions,
+    ...reviewPaymentMutationOptions,
     onSuccess: invalidatePayments,
   });
   const deletePayment = useMutation({
@@ -132,11 +130,17 @@ export function PaymentsTable({
               payment={payment}
               canDelete={canDelete}
               busy={
-                (setStatus.isPending && setStatus.variables?.id === payment.id) ||
+                (setStatus.isPending && setStatus.variables?.paymentId === payment.id) ||
                 (deletePayment.isPending && deletePayment.variables === payment.id)
               }
               onEdit={() => onEdit(payment)}
-              onSetStatus={(status) => setStatus.mutate({ id: payment.id, status })}
+              onSetStatus={(decision) =>
+                setStatus.mutate({
+                  paymentId: payment.id,
+                  decision,
+                  expectedStatus: payment.status,
+                })
+              }
               onDelete={() => {
                 deletePayment.reset();
                 setPendingDelete(payment);
@@ -192,7 +196,7 @@ function PaymentRow({
   canDelete: boolean;
   busy: boolean;
   onEdit: () => void;
-  onSetStatus: (status: PaymentStatus) => void;
+  onSetStatus: (decision: "accept" | "reject" | "dispute") => void;
   onDelete: () => void;
 }) {
   const view = paymentViewForStatus(payment.status);
@@ -260,19 +264,19 @@ function PaymentRow({
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               {view !== "verified" ? (
-                <DropdownMenuItem onClick={() => onSetStatus("approved")}>
+                <DropdownMenuItem onClick={() => onSetStatus("accept")}>
                   <BadgeCheckIcon />
                   Mark verified
                 </DropdownMenuItem>
               ) : null}
               {view !== "disputed" ? (
-                <DropdownMenuItem onClick={() => onSetStatus("disputed")}>
+                <DropdownMenuItem onClick={() => onSetStatus("dispute")}>
                   <CircleAlertIcon />
                   Mark disputed
                 </DropdownMenuItem>
               ) : null}
               {view !== "rejected" ? (
-                <DropdownMenuItem onClick={() => onSetStatus("rejected")}>
+                <DropdownMenuItem onClick={() => onSetStatus("reject")}>
                   <XCircleIcon />
                   Reject
                 </DropdownMenuItem>

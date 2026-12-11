@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { useAppForm } from "@/lib/form";
 import { emptyPaymentForm, paymentFormSchema, type PaymentFormValues } from "@/lib/payment-form";
-import { paymentMethods, paymentStatuses } from "@/lib/supabase";
+import { paymentMethods } from "@/lib/supabase";
 
 export function PaymentForm({
   initialValues,
@@ -60,18 +60,6 @@ export function PaymentForm({
               options={paymentMethods.map((method) => ({
                 value: method.value,
                 label: method.label,
-              }))}
-            />
-          )}
-        </form.AppField>
-        <form.AppField name="status">
-          {(field) => (
-            <field.SelectField
-              label="Status"
-              required
-              options={paymentStatuses.map((status) => ({
-                value: status.value,
-                label: status.label,
               }))}
             />
           )}

@@ -5,6 +5,7 @@ import { CircleAlertIcon } from "lucide-react";
 
 import { PaymentForm } from "@/components/payment-form";
 import { PaymentMedia } from "@/components/payment-media";
+import { ReviewHistory } from "@/components/review/review-history";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Sheet,
@@ -13,11 +14,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import {
-  paymentMethodValues,
-  paymentStatusValues,
-  type PaymentFormValues,
-} from "@/lib/payment-form";
+import { paymentMethodValues, type PaymentFormValues } from "@/lib/payment-form";
 import type { Payment } from "@/lib/supabase";
 import { savePaymentMutationOptions } from "@/src/data-access-layer/payments/payments-query-options";
 import { queryKeys } from "@/src/data-access-layer/query-keys";
@@ -84,6 +81,12 @@ export function PaymentSheet({
               </div>
             </div>
           ) : null}
+          {editing ? (
+            <section className="flex flex-col gap-2">
+              <h3 className="text-sm font-medium">Review history</h3>
+              <ReviewHistory paymentId={editing.id} />
+            </section>
+          ) : null}
           {savePayment.error ? (
             <Alert variant="destructive">
               <CircleAlertIcon />
@@ -119,7 +122,6 @@ function paymentToFormValues(payment: Payment): PaymentFormValues {
     rent_period: payment.rent_period ?? "",
     original_media_path: payment.original_media_path ?? "",
     notes: payment.notes ?? "",
-    status: oneOf(paymentStatusValues, payment.status, "received"),
   };
 }
 

@@ -4,4 +4,6 @@ export const queryKeys = {
   profiles: ["profiles"] as const,
   payments: ["payments"] as const,
   dashboard: ["dashboard"] as const,
+  tenants: ["tenants"] as const,
+  inbound: ["inbound"] as const,
 };

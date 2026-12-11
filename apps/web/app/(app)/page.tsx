@@ -10,7 +10,8 @@ import { PageHeader } from "@/components/page-header";
 import { PaymentSheet } from "@/components/payment-sheet";
 import { PaymentsTable } from "@/components/payments-table";
 import { PeriodToggle } from "@/components/period-toggle";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { TenantDashboard } from "@/components/tenant-dashboard";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -31,6 +32,8 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentProfile } from "@/hooks/use-current-profile";
+import { useWorkspaceMode } from "@/hooks/use-workspace-mode";
+import { captureHealthQueryOptions } from "@/src/data-access-layer/inbound/inbound-query-options";
 import { periodDescriptions } from "@/lib/payment-views";
 import { periodParam } from "@/lib/search-params";
 import type { Payment } from "@/lib/supabase";
@@ -44,10 +47,47 @@ import {
 const RECENT_LIMIT = 10;
 
 export default function OverviewPage() {
+  const mode = useWorkspaceMode();
+  if (mode.kind === "tenant") return <TenantDashboard tenantId={mode.tenantId} />;
+
   return (
     <Suspense fallback={<Skeleton className="h-96 w-full" />}>
       <Overview />
     </Suspense>
+  );
+}
+
+function CaptureHealthAlert() {
+  const healthQuery = useQuery(captureHealthQueryOptions);
+  const health = healthQuery.data;
+  if (!health || (health.failed === 0 && health.stuck === 0)) return null;
+
+  const parts = [
+    health.failed > 0
+      ? `${health.failed} message${health.failed === 1 ? "" : "s"} could not be read`
+      : null,
+    health.stuck > 0 ? `${health.stuck} stuck in processing` : null,
+  ].filter(Boolean);
+
+  return (
+    <Alert variant="destructive">
+      <CircleAlertIcon />
+      <AlertTitle>{parts.join(", ")}</AlertTitle>
+      <AlertDescription>
+        These WhatsApp messages are saved but did not become payments. Retry them or capture them by
+        hand.
+      </AlertDescription>
+      <AlertAction>
+        <Button
+          size="sm"
+          variant="outline"
+          render={<Link href="/inbox?status=failed" />}
+          nativeButton={false}
+        >
+          Open capture log
+        </Button>
+      </AlertAction>
+    </Alert>
   );
 }
 
@@ -74,6 +114,8 @@ function Overview() {
         actions={<PeriodToggle value={period} onChange={(next) => void setPeriod(next)} />}
       />
 
+      <CaptureHealthAlert />
+
       {error ? (
         <Alert variant="destructive">
           <CircleAlertIcon />
@@ -89,7 +131,7 @@ function Overview() {
           value={summary?.unverified}
           loading={summaryQuery.isPending}
           description="No reviewer has checked these yet"
-          href={paymentsHref("unverified")}
+          href="/review"
           linkLabel="Review"
           tone="warning"
         />

@@ -1,7 +1,8 @@
 import { mutationOptions } from "@tanstack/react-query";
 
+import { authHeaders } from "@/src/data-access-layer/api";
 import { queryKeys } from "@/src/data-access-layer/query-keys";
-import { getSupabaseBrowserClient, type AppRole } from "@/lib/supabase";
+import type { AppRole } from "@/lib/supabase";
 
 export type CreateUserInput = {
   email: string;
@@ -34,15 +35,3 @@ export const deleteUserMutationOptions = mutationOptions({
     if (!response.ok) throw new Error(result.error ?? "Unable to delete user.");
   },
 });
-
-async function authHeaders(): Promise<Record<string, string>> {
-  const supabase = getSupabaseBrowserClient();
-  const { data, error } = await supabase.auth.getSession();
-  if (error) throw new Error(error.message);
-  const accessToken = data.session?.access_token;
-
-  return {
-    "Content-Type": "application/json",
-    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-  };
-}

@@ -11,11 +11,11 @@ const statusMeta: Record<string, { label: string; variant: BadgeProps["variant"]
   failed: { label: "Failed", variant: "destructive-light" },
 };
 
-export function PaymentStatusBadge({ status }: { status: string }) {
+export function PaymentStatusBadge({ status, label }: { status: string; label?: string }) {
   const meta = statusMeta[status] ?? {
     label: status.replaceAll("_", " "),
     variant: "secondary" as const,
   };
 
-  return <Badge variant={meta.variant}>{meta.label}</Badge>;
+  return <Badge variant={meta.variant}>{label ?? meta.label}</Badge>;
 }

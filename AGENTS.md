@@ -19,3 +19,19 @@ This block is written and re-added by `turbo` before repository-scoped commands 
 
 - Load `.agents/skills/anti-slop` before writing or revising UI, copy, prompts, documentation, or generated content.
 - Prefer concrete, complete, project-specific work over templated filler, invented claims, placeholders, generic AI patterns, or hollow prose.
+
+## Do not
+
+Each rule below comes from a mistake that was made in this repo and later fixed.
+
+- **Do not edit `apps/web/components/ui/*`.** These are stock shadcn (base-nova) primitives. Edited copies of `sidebar`, `card` and `table` caused layout glitches and were restored. Change appearance at the call site with `className` (e.g. `<Command className="h-auto">`), or compose a new component outside `ui/`. Add primitives with the shadcn CLI.
+- **Do not add a Postgres RPC for a read that a filtered query can do.** Dashboard counts are `select(..., { count: "exact", head: true })` with `.in("status", ...)` and `.gte("created_at", ...)`. RPCs are for writes that must be atomic or checked server-side (`review_payment`, `attach_payment_tenant`).
+- **Do not change a payment's `status` with a direct `update`.** Go through `public.review_payment`. It checks the expected status (concurrent reviewers get a 40001 conflict), writes the `payment_reviews` audit row, and records human amendments as a field diff. `payments.extracted` holds what the parser read and is never overwritten.
+- **Do not scope theme CSS variables to a wrapper class** like `.app-shell`. Dialogs, sheets and menus render in portals outside the wrapper and lose the theme. Variables live on `:root` and `.dark` in `app/globals.css`.
+- **Do not mount `AppShell` inside a page.** It mounts once in `app/(app)/layout.tsx`. Mounting it per page re-ran the session check and flashed a loading screen on every navigation.
+- **Do not render a storage path as `<img>` without checking the extension.** Payment proofs can be PDFs. Use `components/payment-media.tsx`.
+- **Do not make self-signups active.** `/api/signup` creates inactive profiles. An admin turns them on in Staff. Active self-signups could read every payment.
+- **Do not answer a Meta webhook with 200 before the message is stored.** Store first (dedupe on the WhatsApp message id), return 500 if storage fails so Meta redelivers, and parse in `after()`. Failures are rows with `processing_status = 'failed'`, not log lines.
+- **Do not save a sender's number as an alternate phone if it belongs to another named tenant.** That makes their next message match two people. `attach_payment_tenant` enforces this. Keep the UI consistent with it.
+- **Do not let tenant-role users reach staff data.** `private.has_app_access()` means staff (admin or employee). Tenants read only their own rows through `private.current_tenant_id()`. Any new table needs both policies.
+- **Do not write plans as keyword lists.** `PLAN.md` states decisions, what is done, what is next, and open questions, in sentences someone can act on.

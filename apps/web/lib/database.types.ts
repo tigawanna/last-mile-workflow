@@ -57,13 +57,146 @@ export type Database = {
         };
         Relationships: [];
       };
+      inbound_messages: {
+        Row: {
+          attempts: number;
+          body: string | null;
+          business_phone_number_id: string | null;
+          captured_by: string | null;
+          channel: string;
+          created_at: string;
+          from_name: string | null;
+          from_phone: string;
+          id: string;
+          is_forwarded: boolean;
+          last_attempt_at: string | null;
+          media_id: string | null;
+          message_type: string;
+          payment_id: string | null;
+          processing_error: string | null;
+          processing_status: string;
+          provider_message_id: string | null;
+          raw: NonNullable<Json>;
+          received_at: string;
+          tenant_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          body?: string | null;
+          business_phone_number_id?: string | null;
+          captured_by?: string | null;
+          channel?: string;
+          created_at?: string;
+          from_name?: string | null;
+          from_phone: string;
+          id?: string;
+          is_forwarded?: boolean;
+          last_attempt_at?: string | null;
+          media_id?: string | null;
+          message_type: string;
+          payment_id?: string | null;
+          processing_error?: string | null;
+          processing_status?: string;
+          provider_message_id?: string | null;
+          raw?: NonNullable<Json>;
+          received_at: string;
+          tenant_id?: string | null;
+        };
+        Update: {
+          attempts?: number;
+          body?: string | null;
+          business_phone_number_id?: string | null;
+          captured_by?: string | null;
+          channel?: string;
+          created_at?: string;
+          from_name?: string | null;
+          from_phone?: string;
+          id?: string;
+          is_forwarded?: boolean;
+          last_attempt_at?: string | null;
+          media_id?: string | null;
+          message_type?: string;
+          payment_id?: string | null;
+          processing_error?: string | null;
+          processing_status?: string;
+          provider_message_id?: string | null;
+          raw?: NonNullable<Json>;
+          received_at?: string;
+          tenant_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "inbound_messages_payment_id_fkey";
+            columns: ["payment_id"];
+            isOneToOne: false;
+            referencedRelation: "payments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "inbound_messages_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      payment_reviews: {
+        Row: {
+          changes: NonNullable<Json>;
+          created_at: string;
+          decision: string;
+          from_status: string;
+          id: number;
+          note: string | null;
+          payment_id: string;
+          reviewer_id: string | null;
+          to_status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          changes?: NonNullable<Json>;
+          created_at?: string;
+          decision: string;
+          from_status: string;
+          id?: never;
+          note?: string | null;
+          payment_id: string;
+          reviewer_id?: string | null;
+          to_status: string;
+        };
+        Update: {
+          changes?: NonNullable<Json>;
+          created_at?: string;
+          decision?: string;
+          from_status?: string;
+          id?: never;
+          note?: string | null;
+          payment_id?: string;
+          reviewer_id?: string | null;
+          to_status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "payment_reviews_payment_id_fkey";
+            columns: ["payment_id"];
+            isOneToOne: false;
+            referencedRelation: "payments";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       payments: {
         Row: {
           amount: number;
           created_at: string;
           created_by: string | null;
           currency: string;
+          extracted: Json | null;
+          extraction_method: string | null;
           id: string;
+          inbound_message_id: string | null;
           notes: string | null;
           original_media_path: string | null;
           payment_date: string;
@@ -73,6 +206,7 @@ export type Database = {
           reviewed_at: string | null;
           reviewed_by: string | null;
           status: string;
+          tenant_id: string | null;
           tenant_name: string;
           tenant_phone: string | null;
           transaction_reference: string | null;
@@ -85,7 +219,10 @@ export type Database = {
           created_at?: string;
           created_by?: string | null;
           currency?: string;
+          extracted?: Json | null;
+          extraction_method?: string | null;
           id?: string;
+          inbound_message_id?: string | null;
           notes?: string | null;
           original_media_path?: string | null;
           payment_date?: string;
@@ -95,6 +232,7 @@ export type Database = {
           reviewed_at?: string | null;
           reviewed_by?: string | null;
           status?: string;
+          tenant_id?: string | null;
           tenant_name: string;
           tenant_phone?: string | null;
           transaction_reference?: string | null;
@@ -106,7 +244,10 @@ export type Database = {
           created_at?: string;
           created_by?: string | null;
           currency?: string;
+          extracted?: Json | null;
+          extraction_method?: string | null;
           id?: string;
+          inbound_message_id?: string | null;
           notes?: string | null;
           original_media_path?: string | null;
           payment_date?: string;
@@ -116,13 +257,29 @@ export type Database = {
           reviewed_at?: string | null;
           reviewed_by?: string | null;
           status?: string;
+          tenant_id?: string | null;
           tenant_name?: string;
           tenant_phone?: string | null;
           transaction_reference?: string | null;
           unit?: string | null;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "payments_inbound_message_id_fkey";
+            columns: ["inbound_message_id"];
+            isOneToOne: false;
+            referencedRelation: "inbound_messages";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payments_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       profiles: {
         Row: {
@@ -158,15 +315,143 @@ export type Database = {
         };
         Relationships: [];
       };
+      tenants: {
+        Row: {
+          active: boolean;
+          alternate_phones: string[];
+          auth_user_id: string | null;
+          created_at: string;
+          created_by: string | null;
+          full_name: string | null;
+          id: string;
+          monthly_rent: number | null;
+          phone_e164: string;
+          property_name: string | null;
+          rent_start_date: string | null;
+          source: string;
+          unit: string | null;
+          updated_at: string;
+          whatsapp_name: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          active?: boolean;
+          alternate_phones?: string[];
+          auth_user_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          full_name?: string | null;
+          id?: string;
+          monthly_rent?: number | null;
+          phone_e164: string;
+          property_name?: string | null;
+          rent_start_date?: string | null;
+          source?: string;
+          unit?: string | null;
+          updated_at?: string;
+          whatsapp_name?: string | null;
+        };
+        Update: {
+          active?: boolean;
+          alternate_phones?: string[];
+          auth_user_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          full_name?: string | null;
+          id?: string;
+          monthly_rent?: number | null;
+          phone_e164?: string;
+          property_name?: string | null;
+          rent_start_date?: string | null;
+          source?: string;
+          unit?: string | null;
+          updated_at?: string;
+          whatsapp_name?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      attach_payment_tenant: {
+        Args: { p_payment_id: string; p_remember_phone?: boolean; p_tenant_id: string };
+        Returns: {
+          amount: number;
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          extracted: Json | null;
+          extraction_method: string | null;
+          id: string;
+          inbound_message_id: string | null;
+          notes: string | null;
+          original_media_path: string | null;
+          payment_date: string;
+          payment_method: string;
+          property_name: string | null;
+          rent_period: string | null;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+          status: string;
+          tenant_id: string | null;
+          tenant_name: string;
+          tenant_phone: string | null;
+          transaction_reference: string | null;
+          unit: string | null;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "payments";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      review_payment: {
+        Args: {
+          p_changes?: Json;
+          p_decision: string;
+          p_expected_status: string;
+          p_note?: string;
+          p_payment_id: string;
+        };
+        Returns: {
+          amount: number;
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          extracted: Json | null;
+          extraction_method: string | null;
+          id: string;
+          inbound_message_id: string | null;
+          notes: string | null;
+          original_media_path: string | null;
+          payment_date: string;
+          payment_method: string;
+          property_name: string | null;
+          rent_period: string | null;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+          status: string;
+          tenant_id: string | null;
+          tenant_name: string;
+          tenant_phone: string | null;
+          transaction_reference: string | null;
+          unit: string | null;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "payments";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
     };
     Enums: {
-      app_role: "admin" | "employee";
+      app_role: "admin" | "employee" | "tenant";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -285,7 +570,7 @@ export const Constants = {
   },
   public: {
     Enums: {
-      app_role: ["admin", "employee"],
+      app_role: ["admin", "employee", "tenant"],
     },
   },
 } as const;

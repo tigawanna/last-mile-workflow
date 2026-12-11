@@ -31,11 +31,6 @@ export type PaymentSummary = {
   rejected: number;
 };
 
-export type SetPaymentStatusInput = {
-  id: string;
-  status: PaymentStatus;
-};
-
 export const PAYMENT_PROOF_BUCKET = "payment-proof";
 
 export function paymentsQueryOptions(filters: PaymentFilters) {
@@ -101,7 +96,12 @@ export const savePaymentMutationOptions = mutationOptions({
     if (userError) throw new Error(userError.message);
     if (!userId) throw new Error("You must be signed in.");
 
-    const insertPayload: PaymentInsert = { ...payload, created_by: userId };
+    const insertPayload: PaymentInsert = {
+      ...payload,
+      created_by: userId,
+      status: "received",
+      extraction_method: "manual",
+    };
     const { error } = await supabase.from("payments").insert(insertPayload);
     if (error) throw new Error(error.message);
   },
@@ -112,25 +112,6 @@ export const deletePaymentMutationOptions = mutationOptions({
   mutationFn: async (paymentId: string): Promise<void> => {
     const supabase = getSupabaseBrowserClient();
     const { error } = await supabase.from("payments").delete().eq("id", paymentId);
-    if (error) throw new Error(error.message);
-  },
-});
-
-export const setPaymentStatusMutationOptions = mutationOptions({
-  mutationKey: [...queryKeys.payments, "set-status"],
-  mutationFn: async ({ id, status }: SetPaymentStatusInput): Promise<void> => {
-    const supabase = getSupabaseBrowserClient();
-    const { data: userData, error: userError } = await supabase.auth.getUser();
-    if (userError) throw new Error(userError.message);
-
-    const { error } = await supabase
-      .from("payments")
-      .update({
-        status,
-        reviewed_by: userData.user?.id ?? null,
-        reviewed_at: new Date().toISOString(),
-      })
-      .eq("id", id);
     if (error) throw new Error(error.message);
   },
 });
@@ -180,7 +161,6 @@ function toPaymentPayload(values: PaymentFormValues) {
     rent_period: nullable(values.rent_period),
     original_media_path: nullable(values.original_media_path),
     notes: nullable(values.notes),
-    status: values.status,
   };
 }
 

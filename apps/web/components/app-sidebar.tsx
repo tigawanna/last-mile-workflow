@@ -2,10 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import {
+  ClipboardCheckIcon,
+  HomeIcon,
+  InboxIcon,
   LayoutDashboardIcon,
   ReceiptTextIcon,
   SettingsIcon,
+  UserRoundIcon,
   UsersIcon,
   WalletCardsIcon,
   type LucideIcon,
@@ -21,19 +26,33 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
+import type { WorkspaceMode } from "@/hooks/use-workspace-mode";
 import type { AppProfile } from "@/lib/supabase";
+import { captureHealthQueryOptions } from "@/src/data-access-layer/inbound/inbound-query-options";
+import { paymentSummaryQueryOptions } from "@/src/data-access-layer/payments/payments-query-options";
 
-type NavigationItem = { href: string; label: string; icon: LucideIcon };
+type NavigationItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  badge?: "review" | "capture";
+};
 
 const workspaceNavigation: NavigationItem[] = [
   { href: "/", label: "Overview", icon: LayoutDashboardIcon },
+  { href: "/review", label: "Review", icon: ClipboardCheckIcon, badge: "review" },
   { href: "/payments", label: "Payments", icon: ReceiptTextIcon },
+  { href: "/tenants", label: "Tenants", icon: UserRoundIcon },
+  { href: "/inbox", label: "Capture log", icon: InboxIcon, badge: "capture" },
 ];
+
+const tenantNavigation: NavigationItem[] = [{ href: "/", label: "My payments", icon: HomeIcon }];
 
 const adminNavigation: NavigationItem[] = [{ href: "/users", label: "Staff", icon: UsersIcon }];
 
@@ -43,24 +62,38 @@ const accountNavigation: NavigationItem[] = [
 
 const allNavigation = [...workspaceNavigation, ...adminNavigation, ...accountNavigation];
 
+/** Pages a tenant (or an admin previewing as one) may open. */
+export const tenantPaths = ["/", "/settings"];
+
 function isActivePath(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function navigationLabel(pathname: string): string {
-  return allNavigation.find((item) => isActivePath(pathname, item.href))?.label ?? "Workspace";
+export function navigationLabel(pathname: string, mode?: WorkspaceMode): string {
+  const items =
+    mode?.kind === "tenant" ? [...tenantNavigation, ...accountNavigation] : allNavigation;
+  return items.find((item) => isActivePath(pathname, item.href))?.label ?? "Workspace";
 }
 
 export function AppSidebar({
   profile,
   email,
+  mode,
 }: {
   profile: AppProfile | null;
   email: string | null;
+  mode: WorkspaceMode;
 }) {
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
-  const isAdmin = profile?.role === "admin" && profile.is_active;
+  const isStaff = mode.kind === "staff";
+  const isAdmin = mode.kind === "staff" && mode.isAdmin;
+  const summaryQuery = useQuery({ ...paymentSummaryQueryOptions("all"), enabled: isStaff });
+  const healthQuery = useQuery({ ...captureHealthQueryOptions, enabled: isStaff });
+  const badges = {
+    review: summaryQuery.data?.unverified ?? 0,
+    capture: (healthQuery.data?.failed ?? 0) + (healthQuery.data?.stuck ?? 0),
+  };
 
   function renderLinks(items: NavigationItem[]) {
     return (
@@ -75,6 +108,14 @@ export function AppSidebar({
               <item.icon aria-hidden />
               <span>{item.label}</span>
             </SidebarMenuButton>
+            {item.badge && badges[item.badge] > 0 ? (
+              <SidebarMenuBadge
+                className={item.badge === "capture" ? "text-destructive" : undefined}
+                aria-label={`${badges[item.badge]} need attention`}
+              >
+                {badges[item.badge]}
+              </SidebarMenuBadge>
+            ) : null}
           </SidebarMenuItem>
         ))}
       </SidebarMenu>
@@ -105,8 +146,10 @@ export function AppSidebar({
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Workspace</SidebarGroupLabel>
-          <SidebarGroupContent>{renderLinks(workspaceNavigation)}</SidebarGroupContent>
+          <SidebarGroupLabel>{isStaff ? "Workspace" : "Tenant"}</SidebarGroupLabel>
+          <SidebarGroupContent>
+            {renderLinks(isStaff ? workspaceNavigation : tenantNavigation)}
+          </SidebarGroupContent>
         </SidebarGroup>
 
         {isAdmin ? (
@@ -122,7 +165,11 @@ export function AppSidebar({
       </SidebarContent>
 
       <SidebarFooter>
-        <DashboardSidebarUser profile={profile} email={email} />
+        <DashboardSidebarUser
+          profile={profile}
+          email={email}
+          canViewAs={isAdmin || (mode.kind === "tenant" && mode.preview)}
+        />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

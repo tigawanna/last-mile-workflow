@@ -36,6 +36,41 @@ export type SamplePaymentInsert = {
   reviewed_at: string | null;
   created_at: string;
   updated_at: string;
+  tenant_id: string;
+  inbound_message_id: string | null;
+  extracted: Record<string, unknown> | null;
+  extraction_method: "regex" | "manual";
+};
+
+export type SampleTenantInsert = {
+  id: string;
+  full_name: string | null;
+  phone_e164: string;
+  whatsapp_name: string | null;
+  property_name: string | null;
+  unit: string | null;
+  monthly_rent: number | null;
+  rent_start_date: string | null;
+  source: "manual" | "whatsapp_auto";
+};
+
+export type SampleInboundMessageInsert = {
+  id: string;
+  channel: "whatsapp";
+  provider_message_id: string;
+  from_phone: string;
+  from_name: string | null;
+  message_type: string;
+  body: string | null;
+  media_id: string | null;
+  is_forwarded: boolean;
+  received_at: string;
+  raw: Record<string, unknown>;
+  processing_status: "processed" | "failed" | "ignored";
+  processing_error: string | null;
+  attempts: number;
+  tenant_id: string | null;
+  created_at: string;
 };
 
 type SamplePaymentTemplate = {
@@ -225,6 +260,199 @@ function sampleId(index: number): string {
   return `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`;
 }
 
+function sampleTenantId(index: number): string {
+  return `00000000-0000-4000-9000-${String(index + 1).padStart(12, "0")}`;
+}
+
+function sampleMessageId(index: number): string {
+  return `00000000-0000-4000-a000-${String(index + 1).padStart(12, "0")}`;
+}
+
+function samplePhone(index: number): string {
+  return `+254700000${String(index + 1).padStart(3, "0")}`;
+}
+
+const monthlyRentByProperty: Record<string, number> = {
+  "Sample Greenfield Court": 5000,
+  "Sample Westlands Apartments": 6500,
+  "Sample Kisumu Heights": 4000,
+};
+
+/** Index of the template whose sender is not in the tenant directory yet. */
+export const UNKNOWN_SENDER_INDEX = 6;
+const UNKNOWN_SENDER_WHATSAPP_NAME = "Sample G. Kiptoo";
+
+/** Index of the tenant who gets a demo sign-in and payment history. */
+export const DEMO_TENANT_INDEX = 0;
+
+const capturedFromWhatsApp = new Set<SamplePaymentMethod>([
+  "m_pesa_paybill",
+  "m_pesa_confirmation",
+]);
+
+function shiftedMonth(now: Date, monthsAgo: number): string {
+  return isoDate(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - monthsAgo, 1)));
+}
+
+function paybillMessage(
+  reference: string,
+  amount: number,
+  paymentDate: string,
+  index: number,
+): string {
+  const [year, month, day] = paymentDate.split("-");
+  const formatted = amount.toLocaleString("en-KE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `${reference} Confirmed. Ksh${formatted} sent to SAMPLE PROPERTIES LTD for account SAMPLE-${String(index + 1).padStart(3, "0")} on ${Number(day)}/${Number(month)}/${year?.slice(2)} at 9:${String(10 + index).padStart(2, "0")} AM New M-PESA balance is Ksh1,250.00. Transaction cost, Ksh0.00.\n\nSample data, not a real transaction.`;
+}
+
+export function buildSampleTenants(now: Date = new Date()): SampleTenantInsert[] {
+  const rentStart = shiftedMonth(now, 2);
+  return sampleTemplates.map((template, index) => {
+    const unknown = index === UNKNOWN_SENDER_INDEX;
+    return {
+      id: sampleTenantId(index),
+      full_name: unknown ? null : template.tenantName,
+      phone_e164: samplePhone(index),
+      whatsapp_name: unknown ? UNKNOWN_SENDER_WHATSAPP_NAME : template.tenantName,
+      property_name: unknown ? null : template.propertyName,
+      unit: unknown ? null : template.unit,
+      monthly_rent: unknown ? null : (monthlyRentByProperty[template.propertyName] ?? null),
+      rent_start_date: unknown ? null : rentStart,
+      source: unknown ? "whatsapp_auto" : "manual",
+    };
+  });
+}
+
+/**
+ * Source WhatsApp messages: one per M-Pesa sample payment, plus three that did not
+ * become payments (a screenshot, an unrecognised M-Pesa format, and chatter).
+ */
+export function buildSampleInboundMessages(now: Date = new Date()): SampleInboundMessageInsert[] {
+  const messages: SampleInboundMessageInsert[] = [];
+  const payments = buildSamplePayments("00000000-0000-4000-8000-000000000000", now);
+
+  payments.forEach((payment, index) => {
+    if (!payment.inbound_message_id) return;
+    messages.push({
+      id: payment.inbound_message_id,
+      channel: "whatsapp",
+      provider_message_id: `wamid.SAMPLE-${String(index + 1).padStart(3, "0")}`,
+      from_phone: payment.tenant_phone ?? samplePhone(index),
+      from_name:
+        index === UNKNOWN_SENDER_INDEX ? UNKNOWN_SENDER_WHATSAPP_NAME : payment.tenant_name,
+      message_type: "text",
+      body: paybillMessage(
+        payment.transaction_reference ?? "",
+        payment.amount,
+        payment.payment_date,
+        index,
+      ),
+      media_id: null,
+      is_forwarded: true,
+      received_at: payment.created_at,
+      raw: { sample: true },
+      processing_status: "processed",
+      processing_error: null,
+      attempts: 1,
+      tenant_id: payment.tenant_id,
+      created_at: payment.created_at,
+    });
+  });
+
+  const extras = [
+    {
+      status: "failed" as const,
+      type: "image",
+      body: null,
+      media: "SAMPLE-MEDIA-001",
+      error: "image with no text: open WhatsApp and capture it by hand.",
+      tenant: 2,
+    },
+    {
+      status: "failed" as const,
+      type: "text",
+      body: "SAMPLE0099 Confirmed. Ksh2,000.00 paid to SAMPLE SHOP. on 9/12/26 at 4:12 PM.\nSample data.",
+      media: null,
+      error: "Looks like an M-Pesa message but does not match the paybill format.",
+      tenant: 4,
+    },
+    {
+      status: "ignored" as const,
+      type: "text",
+      body: "Hello, the water in B3 has been off since morning (sample message).",
+      media: null,
+      error: "Not a payment message.",
+      tenant: 1,
+    },
+  ];
+  extras.forEach((extra, offset) => {
+    const receivedAt = new Date(now.getTime() - (offset + 1) * 45 * 60_000).toISOString();
+    messages.push({
+      id: sampleMessageId(100 + offset),
+      channel: "whatsapp",
+      provider_message_id: `wamid.SAMPLE-EXTRA-${offset + 1}`,
+      from_phone: samplePhone(extra.tenant),
+      from_name: sampleTemplates[extra.tenant]?.tenantName ?? null,
+      message_type: extra.type,
+      body: extra.body,
+      media_id: extra.media,
+      is_forwarded: false,
+      received_at: receivedAt,
+      raw: { sample: true },
+      processing_status: extra.status,
+      processing_error: extra.error,
+      attempts: 1,
+      tenant_id: sampleTenantId(extra.tenant),
+      created_at: receivedAt,
+    });
+  });
+
+  return messages;
+}
+
+/** Two earlier verified months for the demo tenant, so their dashboard has history. */
+export function buildSampleHistoryPayments(
+  userId: string,
+  now: Date = new Date(),
+): SamplePaymentInsert[] {
+  const template = sampleTemplates[DEMO_TENANT_INDEX];
+  const rent = monthlyRentByProperty[template.propertyName] ?? 5000;
+  return [1, 2].map((monthsAgo) => {
+    const rentPeriod = shiftedMonth(now, monthsAgo);
+    const paymentDate = `${rentPeriod.slice(0, 7)}-03`;
+    const createdAt = new Date(`${paymentDate}T09:00:00.000Z`).toISOString();
+    const reference = `SAMPLE-MPESA-PB-H0${monthsAgo}`;
+    return {
+      id: sampleId(50 + monthsAgo),
+      tenant_name: template.tenantName,
+      tenant_phone: samplePhone(DEMO_TENANT_INDEX),
+      property_name: template.propertyName,
+      unit: template.unit,
+      amount: rent,
+      currency: "KES",
+      payment_method: "m_pesa_paybill",
+      transaction_reference: reference,
+      payment_date: paymentDate,
+      rent_period: rentPeriod,
+      notes: `Sample data for local dashboard inspection. Reference ${reference}.`,
+      status: "reconciled",
+      original_media_path: null,
+      created_by: userId,
+      reviewed_by: userId,
+      reviewed_at: createdAt,
+      created_at: createdAt,
+      updated_at: createdAt,
+      tenant_id: sampleTenantId(DEMO_TENANT_INDEX),
+      inbound_message_id: null,
+      extracted: null,
+      extraction_method: "manual",
+    };
+  });
+}
+
 export function buildSamplePayments(userId: string, now: Date = new Date()): SamplePaymentInsert[] {
   const rentPeriod = firstDayOfMonth(now);
 
@@ -240,17 +468,21 @@ export function buildSamplePayments(userId: string, now: Date = new Date()): Sam
       ? new Date(new Date(createdAt).getTime() + 30_000).toISOString()
       : null;
 
+    const fromWhatsApp = capturedFromWhatsApp.has(template.paymentMethod);
+    const unknown = index === UNKNOWN_SENDER_INDEX;
+    const paymentDate = shiftedDate(template.paymentDaysAgo, now);
+
     return {
       id: sampleId(index),
-      tenant_name: template.tenantName,
-      tenant_phone: `+254700000${String(index + 1).padStart(3, "0")}`,
-      property_name: template.propertyName,
-      unit: template.unit,
+      tenant_name: unknown ? UNKNOWN_SENDER_WHATSAPP_NAME : template.tenantName,
+      tenant_phone: samplePhone(index),
+      property_name: unknown ? null : template.propertyName,
+      unit: unknown ? null : template.unit,
       amount: template.amount,
       currency: "KES",
       payment_method: template.paymentMethod,
       transaction_reference: template.transactionReference,
-      payment_date: shiftedDate(template.paymentDaysAgo, now),
+      payment_date: paymentDate,
       rent_period: rentPeriod,
       notes: `Sample data for local dashboard inspection. Reference ${template.transactionReference}.`,
       status: template.status,
@@ -260,6 +492,18 @@ export function buildSamplePayments(userId: string, now: Date = new Date()): Sam
       reviewed_at: reviewedAt,
       created_at: createdAt,
       updated_at: createdAt,
+      tenant_id: sampleTenantId(index),
+      inbound_message_id: fromWhatsApp ? sampleMessageId(index) : null,
+      extracted: fromWhatsApp
+        ? {
+            transactionCode: template.transactionReference,
+            amount: template.amount,
+            recipient: "SAMPLE PROPERTIES LTD",
+            account: `SAMPLE-${String(index + 1).padStart(3, "0")}`,
+            paymentDate,
+          }
+        : null,
+      extraction_method: fromWhatsApp ? "regex" : "manual",
     };
   });
 }

@@ -5,16 +5,24 @@ import { fileURLToPath } from "node:url";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 
 import {
+  buildSampleHistoryPayments,
+  buildSampleInboundMessages,
   buildSamplePayments,
+  buildSampleTenants,
+  DEMO_TENANT_INDEX,
   createSampleProofPdf,
   SAMPLE_PROOF_PATH,
   shouldSeedPayments,
 } from "./sample-payments.ts";
 
-const email = "test@email.com";
-const password = "test@email.com";
-const fullName = "Test User";
-const role = "employee";
+type SeedAccount = { email: string; fullName: string; role: "admin" | "employee" | "tenant" };
+
+// Local-only demo accounts. The password is the email address.
+const accounts: SeedAccount[] = [
+  { email: "test@email.com", fullName: "Test User", role: "employee" },
+  { email: "admin@email.com", fullName: "Sample Admin", role: "admin" },
+  { email: "tenant@email.com", fullName: "Sample Amina Njoroge", role: "tenant" },
+];
 
 const appsSupabase = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const appsWeb = resolve(appsSupabase, "..", "web");
@@ -85,7 +93,7 @@ async function findUserByEmail(
   }
 }
 
-async function seedUser(): Promise<{ adminClient: SupabaseClient; user: User }> {
+async function adminClientFromStatus(): Promise<SupabaseClient> {
   const status = await readSupabaseStatus();
   const statusObject = isRecord(status) ? status : {};
   const env = isRecord(statusObject.env) ? statusObject.env : statusObject;
@@ -100,30 +108,34 @@ async function seedUser(): Promise<{ adminClient: SupabaseClient; user: User }> 
     throw new Error("Supabase secret key is missing.");
   }
 
-  const adminClient = createClient(supabaseUrl, secretKey, {
+  return createClient(supabaseUrl, secretKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
       detectSessionInUrl: false,
     },
   });
+}
 
-  let user = await findUserByEmail(adminClient, email);
+async function seedAccount(adminClient: SupabaseClient, account: SeedAccount): Promise<User> {
+  const password = account.email;
+  let user = await findUserByEmail(adminClient, account.email);
 
   if (user) {
     const { error } = await adminClient.auth.admin.updateUserById(user.id, {
       password,
       email_confirm: true,
-      user_metadata: { full_name: fullName },
+      app_metadata: { role: account.role },
+      user_metadata: { full_name: account.fullName },
     });
     if (error) throw error;
   } else {
     const { data, error } = await adminClient.auth.admin.createUser({
-      email,
+      email: account.email,
       password,
       email_confirm: true,
-      app_metadata: { role },
-      user_metadata: { full_name: fullName },
+      app_metadata: { role: account.role },
+      user_metadata: { full_name: account.fullName },
     });
     if (error) throw error;
     if (!data.user) throw new Error("Supabase did not return the created user.");
@@ -133,21 +145,25 @@ async function seedUser(): Promise<{ adminClient: SupabaseClient; user: User }> 
   const { error: profileError } = await adminClient.from("profiles").upsert(
     {
       id: user.id,
-      email,
-      full_name: fullName,
-      role,
+      email: account.email,
+      full_name: account.fullName,
+      role: account.role,
       is_active: true,
     },
     { onConflict: "id" },
   );
   if (profileError) throw profileError;
 
-  console.log(`Seeded ${email} with an active profile.`);
-  return { adminClient, user };
+  console.log(`Seeded ${account.email} (${account.role}).`);
+  return user;
 }
 
-async function seedSamplePayments(adminClient: SupabaseClient, userId: string): Promise<void> {
-  const payments = buildSamplePayments(userId);
+async function seedSamplePayments(
+  adminClient: SupabaseClient,
+  userId: string,
+  tenantUserId: string,
+): Promise<void> {
+  const payments = [...buildSamplePayments(userId), ...buildSampleHistoryPayments(userId)];
   const { count, error: countError } = await adminClient
     .from("payments")
     .select("id", { count: "exact", head: true });
@@ -176,17 +192,50 @@ async function seedSamplePayments(adminClient: SupabaseClient, userId: string): 
     );
   if (proofError) throw proofError;
 
+  const tenants = buildSampleTenants().map((tenant, index) => ({
+    ...tenant,
+    auth_user_id: index === DEMO_TENANT_INDEX ? tenantUserId : null,
+  }));
+  const { error: tenantsError } = await adminClient
+    .from("tenants")
+    .upsert(tenants, { onConflict: "id" });
+  if (tenantsError) throw tenantsError;
+
+  const messages = buildSampleInboundMessages();
+  const { error: messagesError } = await adminClient
+    .from("inbound_messages")
+    .upsert(messages, { onConflict: "id" });
+  if (messagesError) throw messagesError;
+
   const { error: paymentsError } = await adminClient
     .from("payments")
     .upsert(payments, { onConflict: "id" });
   if (paymentsError) throw paymentsError;
 
-  console.log(`Seeded ${payments.length} clearly marked sample payments with sample proof.`);
+  for (const payment of payments) {
+    if (!payment.inbound_message_id) continue;
+    const { error } = await adminClient
+      .from("inbound_messages")
+      .update({ payment_id: payment.id })
+      .eq("id", payment.inbound_message_id);
+    if (error) throw error;
+  }
+
+  console.log(
+    `Seeded ${payments.length} sample payments, ${tenants.length} tenants and ${messages.length} WhatsApp messages.`,
+  );
 }
 
 async function seedDatabase(): Promise<void> {
-  const { adminClient, user } = await seedUser();
-  await seedSamplePayments(adminClient, user.id);
+  const adminClient = await adminClientFromStatus();
+  const users = new Map<string, User>();
+  for (const account of accounts) {
+    users.set(account.role, await seedAccount(adminClient, account));
+  }
+  const staff = users.get("employee");
+  const tenantUser = users.get("tenant");
+  if (!staff || !tenantUser) throw new Error("Seed accounts were not created.");
+  await seedSamplePayments(adminClient, staff.id, tenantUser.id);
 }
 
 seedDatabase().catch((error) => {

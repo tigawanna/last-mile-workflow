@@ -1,0 +1,9 @@
+{
+  "id": "p_d62a981a2aec",
+  "name": "last-mile-workflow",
+  "createdAt": "2026-12-11T11:09:22.717Z",
+  "updatedAt": "2026-12-11T11:09:34.047Z",
+  "schemaVersion": 1,
+  "settings": { "defaultOutDir": "" },
+  "databases": { "studio": "studio.sqlite" }
+}

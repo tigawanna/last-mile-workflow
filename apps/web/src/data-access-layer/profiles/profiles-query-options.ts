@@ -33,6 +33,7 @@ export function profilesQueryOptions(enabled = true) {
       const { data, error } = await supabase
         .from("profiles")
         .select("*")
+        .neq("role", "tenant")
         .order("created_at", { ascending: true });
 
       if (error) throw new Error(error.message);

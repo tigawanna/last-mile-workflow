@@ -7,6 +7,7 @@ import {
   shouldSeedPayments,
   type SamplePaymentMethod,
   type SamplePaymentStatus,
+  UNKNOWN_SENDER_INDEX,
 } from "./sample-payments.ts";
 
 const paymentMethods = [
@@ -47,11 +48,17 @@ describe("sample payments", () => {
     for (const method of paymentMethods) expect(methods.has(method)).toBe(true);
     for (const status of paymentStatuses) expect(statuses.has(status)).toBe(true);
 
-    for (const payment of payments) {
+    for (const [index, payment] of payments.entries()) {
       expect(payment.tenant_name.startsWith("Sample ")).toBe(true);
       expect(payment.tenant_phone).toBeTruthy();
-      expect(payment.property_name?.startsWith("Sample ")).toBe(true);
-      expect(payment.unit).toBeTruthy();
+      if (index === UNKNOWN_SENDER_INDEX) {
+        // An unknown WhatsApp sender: no property or unit until staff identify them.
+        expect(payment.property_name).toBeNull();
+        expect(payment.status).toBe("needs_review");
+      } else {
+        expect(payment.property_name?.startsWith("Sample ")).toBe(true);
+        expect(payment.unit).toBeTruthy();
+      }
       expect(payment.amount).toBeGreaterThan(0);
       expect(payment.currency).toBe("KES");
       expect(payment.transaction_reference?.startsWith("SAMPLE-")).toBe(true);

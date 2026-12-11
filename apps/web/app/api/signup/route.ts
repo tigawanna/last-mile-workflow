@@ -44,7 +44,9 @@ export async function POST(request: Request) {
       email: createdUser.email ?? email,
       full_name: fullName || null,
       role: "employee",
-      is_active: true,
+      // Self-service sign-ups get no access until an admin activates them: an active
+      // employee can read every payment.
+      is_active: false,
     });
 
     if (profileError) {

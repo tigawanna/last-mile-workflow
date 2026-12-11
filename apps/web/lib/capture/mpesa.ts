@@ -1,0 +1,83 @@
+/**
+ * Parser for M-Pesa Paybill confirmation SMS text that tenants forward on WhatsApp.
+ *
+ *   TST1234567 Confirmed. Ksh500.00 sent to FAKE BANK for account 1234567890 on 8/12/26
+ *   at 10:03 AM New M-PESA balance is Ksh119.50. Transaction cost, Ksh5.00. ...
+ *
+ * Regex only finds candidates. Every result still goes to a human reviewer.
+ */
+
+export type MpesaPaybillConfirmation = {
+  transactionCode: string;
+  amount: number;
+  recipient: string;
+  account: string;
+  /** Date as written in the message (D/M/YY), converted to YYYY-MM-DD. */
+  paymentDate: string;
+  /** 24-hour HH:MM, Kenya time as written in the message. */
+  paymentTime: string;
+  newBalance: number | null;
+  transactionCost: number | null;
+};
+
+const paybillPattern =
+  /\b([A-Z0-9]{10})\s+Confirmed\.?\s*Ksh\s?([\d,]+(?:\.\d{1,2})?)\s+sent\s+to\s+(.+?)\s+for\s+account\s+(.+?)\s+on\s+(\d{1,2})\/(\d{1,2})\/(\d{2,4})\s+at\s+(\d{1,2}):(\d{2})\s*([AP]M)/i;
+const balancePattern = /New\s+M-?PESA\s+balance\s+is\s+Ksh\s?([\d,]+(?:\.\d{1,2})?)/i;
+const costPattern = /Transaction\s+cost,?\s+Ksh\s?([\d,]+(?:\.\d{1,2})?)/i;
+
+function parseKsh(value: string | undefined): number | null {
+  if (!value) return null;
+  const amount = Number(value.replaceAll(",", ""));
+  return Number.isFinite(amount) ? amount : null;
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+export function parseMpesaPaybill(text: string): MpesaPaybillConfirmation | null {
+  const normalized = text.replace(/\s+/g, " ").trim();
+  const match = paybillPattern.exec(normalized);
+  if (!match) return null;
+
+  const [, code, amountText, recipient, account, dayText, monthText, yearText, hourText, minute] =
+    match;
+  const meridiem = match[10]?.toUpperCase();
+  const amount = parseKsh(amountText);
+  if (!code || !recipient || !account || !minute || amount === null || amount <= 0) return null;
+
+  const day = Number(dayText);
+  const month = Number(monthText);
+  const year = Number(yearText) < 100 ? 2000 + Number(yearText) : Number(yearText);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  let hour = Number(hourText) % 12;
+  if (meridiem === "PM") hour += 12;
+  if (hour > 23 || Number(minute) > 59) return null;
+
+  return {
+    transactionCode: code.toUpperCase(),
+    amount,
+    recipient: recipient.trim(),
+    account: account.trim(),
+    paymentDate: `${year}-${pad(month)}-${pad(day)}`,
+    paymentTime: `${pad(hour)}:${minute}`,
+    newBalance: parseKsh(balancePattern.exec(normalized)?.[1]),
+    transactionCost: parseKsh(costPattern.exec(normalized)?.[1]),
+  };
+}
+
+/**
+ * True when the text looks like an M-Pesa message even if the paybill pattern does not
+ * match: those become "failed" captures for a human, not silently ignored chatter.
+ */
+export function looksLikeMpesa(text: string): boolean {
+  return /m-?pesa/i.test(text) || (/\bconfirmed\b/i.test(text) && /\bksh\s?[\d,]/i.test(text));
+}

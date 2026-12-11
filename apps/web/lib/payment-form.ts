@@ -37,7 +37,6 @@ export const paymentFormSchema = z.object({
   rent_period: z.string(),
   original_media_path: z.string().trim().max(2000),
   notes: z.string().max(5000),
-  status: z.enum(paymentStatusValues),
 });
 
 export type PaymentFormValues = z.infer<typeof paymentFormSchema>;
@@ -56,6 +55,5 @@ export function emptyPaymentForm(): PaymentFormValues {
     rent_period: "",
     original_media_path: "",
     notes: "",
-    status: "received",
   };
 }

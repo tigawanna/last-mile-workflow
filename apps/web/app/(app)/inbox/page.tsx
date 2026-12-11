@@ -1,0 +1,405 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { CircleAlertIcon, InboxIcon, MessageSquarePlusIcon, RotateCwIcon } from "lucide-react";
+import Link from "next/link";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
+import { Suspense, useState } from "react";
+
+import { PageHeader } from "@/components/page-header";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  captureHealthQueryOptions,
+  inboundMessagesQueryOptions,
+  inboundStatusValues,
+  manualCaptureMutationOptions,
+  retryInboundMutationOptions,
+  STUCK_AFTER_MINUTES,
+  type InboundStatusFilter,
+  type ProcessingResult,
+} from "@/src/data-access-layer/inbound/inbound-query-options";
+import { queryKeys } from "@/src/data-access-layer/query-keys";
+
+type StatusMeta = { label: string; variant: BadgeProps["variant"] };
+
+const statusMeta: Record<ProcessingResult["status"], StatusMeta> = {
+  pending: { label: "Pending", variant: "secondary" },
+  processed: { label: "Captured", variant: "success-light" },
+  duplicate: { label: "Duplicate", variant: "outline" },
+  ignored: { label: "Not a payment", variant: "outline" },
+  failed: { label: "Failed", variant: "destructive-light" },
+};
+
+function metaFor(status: string): StatusMeta {
+  return (
+    statusMeta[status as ProcessingResult["status"]] ?? { label: status, variant: "secondary" }
+  );
+}
+
+const filterLabels: Record<InboundStatusFilter, string> = {
+  all: "All",
+  failed: "Failed",
+  pending: "Pending",
+  processed: "Captured",
+  duplicate: "Duplicate",
+  ignored: "Not a payment",
+};
+
+const statusParam = parseAsStringLiteral(inboundStatusValues).withDefault("all");
+
+export default function InboxPage() {
+  return (
+    <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+      <Inbox />
+    </Suspense>
+  );
+}
+
+function Inbox() {
+  const queryClient = useQueryClient();
+  const [status, setStatus] = useQueryState("status", statusParam);
+  const [captureOpen, setCaptureOpen] = useState(false);
+  const messagesQuery = useQuery(inboundMessagesQueryOptions(status));
+  const healthQuery = useQuery(captureHealthQueryOptions);
+  const retry = useMutation({
+    ...retryInboundMutationOptions,
+    onSuccess: () => invalidateCapture(queryClient),
+  });
+
+  const health = healthQuery.data;
+  const messages = messagesQuery.data ?? [];
+
+  return (
+    <>
+      <PageHeader
+        title="Capture log"
+        description="Every WhatsApp message the webhook received, and what happened to it."
+        actions={
+          <Button onClick={() => setCaptureOpen(true)}>
+            <MessageSquarePlusIcon data-icon="inline-start" />
+            Capture a missed message
+          </Button>
+        }
+      />
+
+      {health && (health.failed > 0 || health.stuck > 0) ? (
+        <Alert variant="destructive">
+          <CircleAlertIcon />
+          <AlertTitle>
+            {health.failed} failed{health.stuck > 0 ? `, ${health.stuck} stuck` : ""}
+          </AlertTitle>
+          <AlertDescription>
+            Failed messages need a person: retry after fixing the cause, or open WhatsApp and
+            capture the payment by hand. Stuck means received but not processed after{" "}
+            {STUCK_AFTER_MINUTES} minutes; retry them.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      <p className="text-sm text-muted-foreground">
+        Received today:{" "}
+        <span className="font-medium text-foreground tabular-nums">
+          {health?.receivedToday ?? "…"}
+        </span>
+        . Compare with the chat count in WhatsApp; if WhatsApp shows more, one did not reach us.
+      </p>
+
+      {retry.error ? (
+        <Alert variant="destructive">
+          <CircleAlertIcon />
+          <AlertDescription>{retry.error.message}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <Card className="gap-0 py-0">
+        <Tabs value={status} onValueChange={(next: InboundStatusFilter) => void setStatus(next)}>
+          <div className="overflow-x-auto border-b px-4 pt-2">
+            <TabsList variant="line" className="h-10">
+              {inboundStatusValues.map((value) => (
+                <TabsTrigger key={value} value={value} className="flex-none px-2">
+                  {filterLabels[value]}
+                  {value === "failed" && health?.failed ? (
+                    <Badge variant="destructive-light" className="tabular-nums">
+                      {health.failed}
+                    </Badge>
+                  ) : null}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+        </Tabs>
+        <CardContent className="px-0">
+          {messagesQuery.isPending ? (
+            <div className="flex flex-col gap-2 p-4">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          ) : null}
+          {messagesQuery.error ? (
+            <p className="p-4 text-sm text-destructive">{messagesQuery.error.message}</p>
+          ) : null}
+          {!messagesQuery.isPending && messages.length === 0 ? (
+            <Empty className="min-h-64">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <InboxIcon />
+                </EmptyMedia>
+                <EmptyTitle>No messages here</EmptyTitle>
+                <EmptyDescription>
+                  {status === "all"
+                    ? "Nothing has arrived from WhatsApp yet."
+                    : `No ${filterLabels[status].toLowerCase()} messages.`}
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : null}
+          {messages.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="pl-4">Received</TableHead>
+                  <TableHead>From</TableHead>
+                  <TableHead>Message</TableHead>
+                  <TableHead>Result</TableHead>
+                  <TableHead className="pr-4 text-right">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {messages.map((message) => (
+                  <TableRow key={message.id} className="align-top">
+                    <TableCell className="pl-4 text-muted-foreground tabular-nums">
+                      {format(new Date(message.received_at), "d MMM, HH:mm")}
+                      {message.channel === "manual" ? <div className="text-xs">By hand</div> : null}
+                    </TableCell>
+                    <TableCell>
+                      <div className="font-medium">{message.from_name ?? "—"}</div>
+                      <div className="text-xs text-muted-foreground tabular-nums">
+                        {message.from_phone}
+                      </div>
+                    </TableCell>
+                    <TableCell className="max-w-md whitespace-normal">
+                      <p
+                        className="line-clamp-2 font-mono text-xs"
+                        title={message.body ?? undefined}
+                      >
+                        {message.body ?? `[${message.message_type}]`}
+                      </p>
+                    </TableCell>
+                    <TableCell className="max-w-64 whitespace-normal">
+                      <Badge variant={metaFor(message.processing_status).variant}>
+                        {metaFor(message.processing_status).label}
+                      </Badge>
+                      {message.processing_error ? (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {message.processing_error}
+                        </p>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="pr-4 text-right">
+                      {message.payment_id ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          render={
+                            <Link
+                              href={`/payments?tenant=${encodeURIComponent(message.from_phone)}`}
+                            />
+                          }
+                          nativeButton={false}
+                        >
+                          View payment
+                        </Button>
+                      ) : null}
+                      {["failed", "pending", "ignored"].includes(message.processing_status) ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={retry.isPending && retry.variables === message.id}
+                          onClick={() => retry.mutate(message.id)}
+                        >
+                          <RotateCwIcon data-icon="inline-start" />
+                          Retry
+                        </Button>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <ManualCaptureSheet open={captureOpen} onOpenChange={setCaptureOpen} />
+    </>
+  );
+}
+
+function invalidateCapture(queryClient: ReturnType<typeof useQueryClient>) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.inbound }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.payments }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.dashboard }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.tenants }),
+  ]);
+}
+
+const resultCopy: Record<ProcessingResult["status"], string> = {
+  processed: "Captured. It is now in the review queue.",
+  duplicate: "Already captured earlier; nothing new was added.",
+  ignored: "Saved, but it does not look like a payment.",
+  failed: "Saved, but it could not be read automatically. It is in the Failed tab.",
+  pending: "Saved; processing has not finished.",
+};
+
+function ManualCaptureSheet({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [phone, setPhone] = useState("");
+  const [name, setName] = useState("");
+  const [body, setBody] = useState("");
+  const [receivedAt, setReceivedAt] = useState("");
+  const capture = useMutation({
+    ...manualCaptureMutationOptions,
+    onSuccess: () => invalidateCapture(queryClient),
+  });
+
+  function reset() {
+    setPhone("");
+    setName("");
+    setBody("");
+    setReceivedAt("");
+    capture.reset();
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) reset();
+        onOpenChange(next);
+      }}
+    >
+      <SheetContent side="right" className="w-full sm:max-w-lg">
+        <SheetHeader className="border-b">
+          <SheetTitle>Capture a missed message</SheetTitle>
+          <SheetDescription>
+            Copy the message from the WhatsApp chat. It is parsed exactly like a webhook delivery;
+            if the M-Pesa code was already captured, nothing is duplicated.
+          </SheetDescription>
+        </SheetHeader>
+        <form
+          id="manual-capture"
+          className="flex flex-1 flex-col gap-4 overflow-y-auto px-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            capture.mutate({ from_phone: phone, from_name: name, body, received_at: receivedAt });
+          }}
+        >
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="capture-phone">Sender number</Label>
+            <Input
+              id="capture-phone"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              placeholder="0712 345 678"
+              required
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="capture-name">Sender name (optional)</Label>
+            <Input
+              id="capture-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="capture-body">Message</Label>
+            <Textarea
+              id="capture-body"
+              value={body}
+              onChange={(event) => setBody(event.target.value)}
+              className="min-h-40 font-mono text-xs"
+              placeholder="ABC1234567 Confirmed. Ksh5,000.00 sent to …"
+              required
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="capture-received">When it arrived in WhatsApp (optional)</Label>
+            <Input
+              id="capture-received"
+              type="datetime-local"
+              value={receivedAt}
+              onChange={(event) => setReceivedAt(event.target.value)}
+            />
+          </div>
+          {capture.error ? (
+            <Alert variant="destructive">
+              <CircleAlertIcon />
+              <AlertDescription>{capture.error.message}</AlertDescription>
+            </Alert>
+          ) : null}
+          {capture.data ? (
+            <Alert>
+              <AlertTitle>{metaFor(capture.data.status).label}</AlertTitle>
+              <AlertDescription>
+                {resultCopy[capture.data.status]}
+                {capture.data.error ? ` ${capture.data.error}` : ""}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+        </form>
+        <SheetFooter className="border-t">
+          <Button type="submit" form="manual-capture" disabled={capture.isPending}>
+            {capture.isPending ? "Capturing…" : "Capture"}
+          </Button>
+          {capture.data ? (
+            <Button type="button" variant="outline" onClick={reset}>
+              Capture another
+            </Button>
+          ) : null}
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  );
+}

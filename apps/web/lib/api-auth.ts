@@ -14,10 +14,13 @@ export class ApiError extends Error {
   }
 }
 
-export async function requireAdmin(request: Request): Promise<{
-  user: User;
-  adminClient: AdminClient;
-}> {
+type StaffRole = "admin" | "employee";
+
+async function requireRole(
+  request: Request,
+  allowed: readonly StaffRole[],
+  deniedMessage: string,
+): Promise<{ user: User; adminClient: AdminClient; role: StaffRole }> {
   const authorization = request.headers.get("authorization");
 
   if (!authorization?.startsWith("Bearer ")) {
@@ -46,11 +49,20 @@ export async function requireAdmin(request: Request): Promise<{
     throw new ApiError(500, "Unable to verify permissions.");
   }
 
-  if (profile?.role !== "admin" || !profile.is_active) {
-    throw new ApiError(403, "Admin access required.");
+  const role = profile?.role;
+  if (!profile?.is_active || (role !== "admin" && role !== "employee") || !allowed.includes(role)) {
+    throw new ApiError(403, deniedMessage);
   }
 
-  return { user: data.user, adminClient };
+  return { user: data.user, adminClient, role };
+}
+
+export function requireAdmin(request: Request) {
+  return requireRole(request, ["admin"], "Admin access required.");
+}
+
+export function requireStaff(request: Request) {
+  return requireRole(request, ["admin", "employee"], "Staff access required.");
 }
 
 export function apiErrorResponse(error: unknown): Response {
