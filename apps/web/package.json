@@ -2,6 +2,7 @@
   "name": "web",
   "version": "0.1.0",
   "private": true,
+  "description": "Rent payment dashboard: captures M-Pesa confirmations sent over WhatsApp, queues them for staff review and reconciliation, and shows each tenant what they have paid.",
   "type": "module",
   "scripts": {
     "dev": "next dev --port 7000",

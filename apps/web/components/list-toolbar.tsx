@@ -1,0 +1,111 @@
+"use client";
+
+import { ListFilterIcon, SearchIcon } from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
+
+export type ListFilterOption<V extends string> = {
+  value: V;
+  label: string;
+  /** Shown beside the label in the menu; omit while loading. */
+  count?: number;
+  /** Highlights a count that needs attention, like failed messages. */
+  tone?: "warning" | "destructive";
+};
+
+const toneVariant = {
+  warning: "warning-light",
+  destructive: "destructive-light",
+} as const;
+
+/**
+ * Search box with a "Show" filter menu to its right, the toolbar every list uses.
+ * Extra controls (method, period) go in `children` and sit after the filter.
+ */
+export function ListToolbar<V extends string>({
+  search,
+  filter,
+  children,
+}: {
+  search: {
+    value: string;
+    onChange: (value: string) => void;
+    placeholder: string;
+    label: string;
+    searching?: boolean;
+  };
+  filter: {
+    label: string;
+    value: V;
+    options: ListFilterOption<V>[];
+    onChange: (value: V) => void;
+  };
+  children?: React.ReactNode;
+}) {
+  const labels = Object.fromEntries(filter.options.map((option) => [option.value, option.label]));
+
+  return (
+    <div className="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center">
+      <div className="flex flex-1 gap-2 lg:max-w-xl">
+        <InputGroup className="flex-1">
+          <InputGroupAddon>
+            <SearchIcon />
+          </InputGroupAddon>
+          <InputGroupInput
+            type="search"
+            value={search.value}
+            onChange={(event) => search.onChange(event.target.value)}
+            placeholder={search.placeholder}
+            aria-label={search.label}
+          />
+          {search.searching ? (
+            <InputGroupAddon align="inline-end">
+              <Spinner />
+            </InputGroupAddon>
+          ) : null}
+        </InputGroup>
+        <Select
+          value={filter.value}
+          items={labels}
+          onValueChange={(next) => {
+            if (next !== null) filter.onChange(next as V);
+          }}
+        >
+          <SelectTrigger aria-label={filter.label} className="min-w-36">
+            <ListFilterIcon className="text-muted-foreground" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="start" alignItemWithTrigger={false} className="min-w-52">
+            {filter.options.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+                {option.count === undefined ? null : (
+                  <Badge
+                    variant={
+                      option.tone && option.count > 0 ? toneVariant[option.tone] : "secondary"
+                    }
+                    className="ml-auto tabular-nums"
+                  >
+                    {option.count}
+                  </Badge>
+                )}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      {children ? (
+        <div className="flex flex-wrap items-center gap-3 lg:ml-auto">{children}</div>
+      ) : null}
+    </div>
+  );
+}

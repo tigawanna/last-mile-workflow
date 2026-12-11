@@ -7,16 +7,18 @@ import {
   MoreHorizontalIcon,
   PencilIcon,
   ReceiptTextIcon,
-  SearchIcon,
   UserPlusIcon,
   UserRoundIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useQueryState } from "nuqs";
+
+import { useListSearch } from "@/hooks/use-list-search";
 import { Suspense, useState } from "react";
 
 import { TablePagination } from "@/components/table-pagination";
 import { pageParam, paginate } from "@/lib/pagination";
+import { ListToolbar } from "@/components/list-toolbar";
 import { PageHeader } from "@/components/page-header";
 import { TenantForm } from "@/components/tenant-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -43,7 +45,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Progress } from "@/components/ui/progress";
 import {
   Sheet,
@@ -61,7 +62,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatAmount } from "@/lib/payment-views";
 import { tenantFilterParam, tenantFilterValues, type TenantFilter } from "@/lib/search-params";
 import { queryKeys } from "@/src/data-access-layer/query-keys";
@@ -125,7 +125,7 @@ function Tenants() {
   const [show, setShow] = useQueryState("show", tenantFilterParam);
   const queryClient = useQueryClient();
   const tenantsQuery = useQuery(tenantsQueryOptions);
-  const [search, setSearch] = useState("");
+  const { text: search, setText: setSearch, term: searchTerm, searching } = useListSearch();
   const [page, setPage] = useQueryState("page", pageParam);
   const [editing, setEditing] = useState<TenantWithMonth | null | undefined>(undefined);
   const saveTenant = useMutation({
@@ -143,7 +143,7 @@ function Tenants() {
   const named = tenants.filter((tenant) => tenant.full_name && tenant.active);
   const paid = named.filter((tenant) => monthStatus(tenant)?.label === "Paid").length;
   const unnamed = tenants.length - tenants.filter((tenant) => tenant.full_name).length;
-  const term = search.trim().toLowerCase();
+  const term = searchTerm.trim().toLowerCase();
   const counts = Object.fromEntries(
     tenantFilterValues.map((filter) => [
       filter,
@@ -260,52 +260,32 @@ function Tenants() {
       ) : null}
 
       <Card className="gap-0 py-0">
-        <Tabs
-          value={show}
-          onValueChange={(next: TenantFilter) => {
-            void setShow(next);
-            void setPage(null);
+        <ListToolbar
+          search={{
+            value: search,
+            onChange: (value) => {
+              void setSearch(value || null);
+              void setPage(null);
+            },
+            placeholder: "Name, phone, unit",
+            label: "Search tenants",
+            searching,
           }}
-        >
-          <div className="overflow-x-auto overflow-y-hidden border-b px-4 pt-2">
-            <TabsList variant="line" className="h-10">
-              {tenantFilterValues.map((filter) => (
-                <TabsTrigger key={filter} value={filter} className="flex-none px-2">
-                  {filterLabels[filter]}
-                  {tenantsQuery.isPending ? null : (
-                    <Badge
-                      variant={
-                        filter === "unidentified" && counts[filter] > 0
-                          ? "warning-light"
-                          : "secondary"
-                      }
-                      className="tabular-nums"
-                    >
-                      {counts[filter]}
-                    </Badge>
-                  )}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-        </Tabs>
-        <div className="border-b p-4">
-          <InputGroup className="sm:max-w-xs">
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              type="search"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                void setPage(null);
-              }}
-              placeholder="Name, phone, unit"
-              aria-label="Search tenants"
-            />
-          </InputGroup>
-        </div>
+          filter={{
+            label: "Filter tenants",
+            value: show,
+            options: tenantFilterValues.map((filter) => ({
+              value: filter,
+              label: filterLabels[filter],
+              count: tenantsQuery.isPending ? undefined : counts[filter],
+              tone: filter === "unidentified" ? "warning" : undefined,
+            })),
+            onChange: (next) => {
+              void setShow(next);
+              void setPage(null);
+            },
+          }}
+        />
         <CardContent className="px-0">
           {tenantsQuery.isPending ? (
             <div className="flex flex-col gap-2 p-4">

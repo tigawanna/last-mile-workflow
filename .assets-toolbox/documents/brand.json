@@ -6,7 +6,7 @@
     "copySvg": false,
     "ogEnabled": true,
     "ogTitle": "last-mile-workflow",
-    "ogDescription": "",
+    "ogDescription": "Rent payment dashboard: captures M-Pesa confirmations sent over WhatsApp, queues them for staff review and reconciliation, and shows each tenant what they have paid.",
     "ogSiteLabel": "",
     "ogWidth": 1200,
     "ogHeight": 630,
@@ -18,10 +18,67 @@
     "startUrl": "/",
     "display": "standalone",
     "outDir": "out",
-    "ogDraft": null,
+    "ogDraft": {
+      "layers": [
+        {
+          "id": "og-layer-8",
+          "kind": "rect",
+          "name": "Background",
+          "x": 0,
+          "y": 0,
+          "width": 1200,
+          "height": 630,
+          "fill": "#121612",
+          "radius": 0
+        },
+        {
+          "id": "og-layer-9",
+          "kind": "text",
+          "name": "Site label",
+          "x": 72,
+          "y": 76,
+          "width": 633,
+          "height": 66,
+          "text": "",
+          "fontSize": 26,
+          "fontWeight": 600,
+          "lineHeight": 1.2,
+          "color": "#efa77f",
+          "align": "left"
+        },
+        {
+          "id": "og-layer-10",
+          "kind": "text",
+          "name": "Headline",
+          "x": 47,
+          "y": 434,
+          "width": 660,
+          "height": 214,
+          "text": "Last Mile Workflow",
+          "fontSize": 77,
+          "fontWeight": 700,
+          "lineHeight": 1.05,
+          "color": "#f3f1e9",
+          "align": "left"
+        },
+        {
+          "id": "og-layer-11",
+          "kind": "image",
+          "name": "Image",
+          "x": 786,
+          "y": 111,
+          "width": 360,
+          "height": 315,
+          "src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMzQuOTA3IiBoZWlnaHQ9IjExNy4wNTEiIHZpZXdCb3g9Ii00MDYuNzgxIDMwMS42MjggMTM0LjkwNyAxMTcuMDUxIj48ZyBpZD0ibjUyIiB0cmFuc2Zvcm09Im1hdHJpeCgxIDAgMCAxIC05Ny4wNzc2NjcgLTMuMTAyMzgpIj48ZyBpZD0ibjUxIiB0cmFuc2Zvcm09Im1hdHJpeCgxIDAgMCAxIDE1LjI0ODI2OSA0LjUwNTI3NykiPjxnIGRhdGEtbmFtZT0ibG9vcC1zdmdyZXBvLWNvbSIgaWQ9ImltcG9ydC1uMjUiIHRyYW5zZm9ybT0ibWF0cml4KDQuMjQ2NjczIDAgMCA0LjU5MzIxIC0zMjUuNDQ0NzI1IDI4MC42NjYwNDIpIj4KCjxnIGlkPSJTVkdSZXBvX2JnQ2FycmllciIgc3Ryb2tlLXdpZHRoPSIwIiBzdHJva2U9IiNlZjQ0NDQiIGZpbGw9IiNmNTllMGIiPjwvZz4KCjxnIGlkPSJTVkdSZXBvX3RyYWNlckNhcnJpZXIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlPSIjZWY0NDQ0IiBmaWxsPSIjZjU5ZTBiIj48L2c+Cgo8ZyBpZD0iU1ZHUmVwb19pY29uQ2FycmllciIgc3Ryb2tlPSIjZWY0NDQ0IiBmaWxsPSIjZjU5ZTBiIj4KCgoKPGRlZnMgaWQ9Im4yMSIgZmlsbD0iI2Y1OWUwYiIgc3Ryb2tlPSIjZWY0NDQ0Ij4KCgoKPC9kZWZzPgoKPHRpdGxlIGlkPSJuMjIiIGZpbGw9IiNmNTllMGIiIHN0cm9rZT0iI2VmNDQ0NCI+aGVhbHRoLS1leGFtLW1vZGUtY2luZTwvdGl0bGU+Cgo8cG9seWdvbiBwb2ludHM9IjIzLjU5IDE5LjQxIDI2IDIyIDIxIDIyIDIxIDI0IDI2IDI0IDIzLjU5IDI2LjU5IDI1IDI4IDMwIDIzIDI1IDE4IDIzLjU5IDE5LjQxIiBpZD0ibjIzIiBmaWxsPSIjZjU5ZTBiIiBzdHJva2U9IiNlZjQ0NDQiPjwvcG9seWdvbj4KCjxwYXRoIGQ9Ik0xMyw2QTksOSwwLDAsMCw1LjUyLDIwbDEuNjYtMS4xMUE3LDcsMCwxLDEsMTMsMjJIMnYySDEzQTksOSwwLDAsMCwxMyw2WiIgaWQ9Im4yNCIgZmlsbD0iI2Y1OWUwYiIgc3Ryb2tlPSIjZWY0NDQ0Ij48L3BhdGg+CgoKCjwvZz4KCjwvZz48L2c+PHBhdGggZD0iTTQ0IDI5TDQ1LjIgMzEuOEw0OCAzM0w0NS4yIDM0LjJMNDQgMzdMNDIuOCAzNC4yTDQwIDMzTDQyLjggMzEuOEw0NCAyOVoiIGZpbGw9IiNlZjQ0NDQiIGlkPSJuMzEiIHRyYW5zZm9ybT0ibWF0cml4KDYuNzQwMjIxIDAgMCA1LjM3MDU1OSAtNTUzLjY0ODc3MSAxNzUuMzIzNzc4KSI+PC9wYXRoPjwvZz48L3N2Zz4="
+        }
+      ],
+      "selectedId": null,
+      "width": 1200,
+      "height": 630
+    },
     "ogAssetId": "",
-    "sourceAssetId": "",
+    "sourceAssetId": "a_05cc7f95f2f6c774",
     "initialized": true
   },
-  "updatedAt": "2026-12-11T12:18:34.644Z"
+  "updatedAt": "2026-12-11T17:37:35.095Z"
 }

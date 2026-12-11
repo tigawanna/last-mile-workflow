@@ -6,6 +6,8 @@ import { CircleAlertIcon, InboxIcon, MessageSquarePlusIcon, RotateCwIcon } from 
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Suspense, useState } from "react";
 
+import { ListToolbar } from "@/components/list-toolbar";
+import { useListSearch } from "@/hooks/use-list-search";
 import { TablePagination } from "@/components/table-pagination";
 import { pageParam } from "@/lib/pagination";
 import { CaptureHealthAlert } from "@/components/capture-health-alert";
@@ -15,7 +17,6 @@ import { PageHeader } from "@/components/page-header";
 import { PaymentDetailDialog } from "@/components/payment-detail-dialog";
 import { PaymentSheet } from "@/components/payment-sheet";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -44,11 +45,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
   captureHealthQueryOptions,
   inboundMessagesQueryOptions,
+  inboundStatusCountsQueryOptions,
   inboundStatusValues,
   manualCaptureMutationOptions,
   retryInboundMutationOptions,
@@ -87,7 +88,9 @@ function Inbox() {
   const [editing, setEditing] = useState<Payment | null | undefined>(undefined);
   const { isAdmin } = useCurrentProfile();
   const [page, setPage] = useQueryState("page", pageParam);
-  const messagesQuery = useQuery(inboundMessagesQueryOptions(status, page));
+  const { text: search, setText: setSearch, term: searchTerm, searching } = useListSearch();
+  const messagesQuery = useQuery(inboundMessagesQueryOptions(status, searchTerm, page));
+  const countsQuery = useQuery(inboundStatusCountsQueryOptions(searchTerm));
   const healthQuery = useQuery(captureHealthQueryOptions);
   const retry = useMutation({
     ...retryInboundMutationOptions,
@@ -145,22 +148,29 @@ function Inbox() {
       ) : null}
 
       <Card className="gap-0 py-0">
-        <Tabs value={status} onValueChange={showStatus}>
-          <div className="overflow-x-auto overflow-y-hidden border-b px-4 pt-2">
-            <TabsList variant="line" className="h-10">
-              {inboundStatusValues.map((value) => (
-                <TabsTrigger key={value} value={value} className="flex-none px-2">
-                  {filterLabels[value]}
-                  {value === "failed" && health?.failed ? (
-                    <Badge variant="destructive-light" className="tabular-nums">
-                      {health.failed}
-                    </Badge>
-                  ) : null}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-        </Tabs>
+        <ListToolbar
+          search={{
+            value: search,
+            onChange: (value) => {
+              void setSearch(value || null);
+              void setPage(null);
+            },
+            placeholder: "Sender, phone, message text",
+            label: "Search messages",
+            searching,
+          }}
+          filter={{
+            label: "Filter by result",
+            value: status,
+            options: inboundStatusValues.map((value) => ({
+              value,
+              label: filterLabels[value],
+              count: countsQuery.data?.[value],
+              tone: value === "failed" ? "destructive" : undefined,
+            })),
+            onChange: showStatus,
+          }}
+        />
         <CardContent className="px-0">
           {messagesQuery.isPending ? (
             <div className="flex flex-col gap-2 p-4">
@@ -178,11 +188,7 @@ function Inbox() {
                   <InboxIcon />
                 </EmptyMedia>
                 <EmptyTitle>No messages here</EmptyTitle>
-                <EmptyDescription>
-                  {status === "all"
-                    ? "Nothing has arrived from WhatsApp yet."
-                    : `No ${filterLabels[status].toLowerCase()} messages.`}
-                </EmptyDescription>
+                <EmptyDescription>{inboxEmptyText(status, searchTerm)}</EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : null}
@@ -442,4 +448,10 @@ function ManualCaptureSheet({
       </SheetContent>
     </Sheet>
   );
+}
+
+function inboxEmptyText(status: InboundStatusFilter, search: string): string {
+  if (search.trim()) return "No messages match the search.";
+  if (status === "all") return "Nothing has arrived from WhatsApp yet.";
+  return `No ${filterLabels[status].toLowerCase()} messages.`;
 }

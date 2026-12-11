@@ -1,95 +1,90 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/create-next-app).
+# web
 
-## Getting Started
+The staff dashboard and tenant portal for Last Mile Workflow. Tenants forward their M-Pesa confirmation to a WhatsApp number; the webhook in this app stores the message, reads the payment out of it, and puts it in a review queue. Staff verify, amend, dispute or reject each payment. Tenants sign in to see what they have paid and what is still pending.
 
-First, run the development server:
+Built with Next.js (App Router), Supabase (Postgres, Auth, Storage, Realtime), TanStack Query, nuqs and stock shadcn/ui components. Shared repo rules are in [`AGENTS.md`](../../AGENTS.md); the plan and open questions are in [`PLAN.md`](../../PLAN.md).
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Run it
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+From the repo root, `pnpm dev` starts local Supabase (a new database gets every migration), seeds demo data and runs this app on [http://localhost:7000](http://localhost:7000). Docker must be running.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load Inter, a custom Google Font.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-
-## SUPABASE
-
-### Local Supabase
-
-Local dev setup in `apps/web`
+To run only this app against a Supabase that is already up:
 
 ```sh
-pnpm add supabase --save-dev --allow-build=supabase
-
-#  the experimental new local setup without docer
-SUPABASE_EXPERIMENTAL_STACK=1 pnpm dlx supabase init --force
-
-pnpm supabase start
+pnpm --filter web dev
 ```
 
-#### What `pnpm supabase start` prints / what to click
+Copy `.env.example` to `.env` and fill it from `pnpm supabase status` (run in `apps/web`):
 
-Open the **Studio URL** (`STUDIO_URL`, sometimes shown as **Supabase Dashboard**) in a browser. That is the local Supabase dashboard for tables, rows, SQL, Auth users, RLS policies, Storage, logs, and project settings. It is usually `http://127.0.0.1:<port>`; use the port printed for your run.
+| Variable                               | Where it comes from                                                               |
+| -------------------------------------- | --------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | `API_URL`                                                                         |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `PUBLISHABLE_KEY`                                                                 |
+| `SUPABASE_SECRET_KEY`                  | `SECRET_KEY`. Server only; never give it a `NEXT_PUBLIC_` prefix.                 |
+| `WHATSAPP_VERIFY_TOKEN`                | Any random string; paste the same value into Meta's webhook "Verify token" field. |
+| `WHATSAPP_APP_SECRET`                  | Meta App Dashboard → App settings → Basic. Used to check `X-Hub-Signature-256`.   |
+| `WHATSAPP_PHONE_NUMBER_ID`             | Optional. Only accept messages sent to this business number.                      |
 
-Other useful local URLs printed by `pnpm supabase start`, or shown by `pnpm supabase status --env --output-format text`:
+`.env` is gitignored. Do not commit real values.
 
-- `API_URL` - local Supabase API base URL; used for `NEXT_PUBLIC_SUPABASE_URL`, not a dashboard page.
-- `STUDIO_URL` - local Supabase Studio / dashboard URL.
-- `MAILPIT_URL` - local **Mailpit** email emulator; open it to check test emails such as confirmation, password-reset, + magic-link mail.
-- `FUNCTIONS_URL` - Edge Functions URL base, if functions are enabled.
-- `MCP_URL` - local Supabase MCP endpoint, if needed.
-- `DB_URL` - local Postgres connection URL; keep its generated password private.
+## Demo accounts
 
-`.env` values can be filled from local status output:
+The seed creates three logins. Each password is the email address.
+
+| Email              | Role                                              |
+| ------------------ | ------------------------------------------------- |
+| `admin@email.com`  | Admin: everything, including Staff and Demo tools |
+| `test@email.com`   | Employee: review and manage payments              |
+| `tenant@email.com` | Tenant (Amina): their own payments only           |
+
+Self-signups at `/signup` are created inactive; an admin turns them on in Staff.
+
+## Pages
+
+| Path        | Who      | What it shows                                                                             |
+| ----------- | -------- | ----------------------------------------------------------------------------------------- |
+| `/`         | Staff    | Captured, verified, unverified and disputed counts for a period, plus the latest payments |
+| `/`         | Tenant   | What they paid this month, what is waiting for confirmation, and their balance            |
+| `/review`   | Staff    | Payments waiting for a person. Enter verifies, Esc closes, amended fields are recorded    |
+| `/payments` | Staff    | Every payment, searchable and filterable by status, method and period                     |
+| `/tenants`  | Staff    | Tenants, who has paid in full this month, and numbers not yet matched to a tenant         |
+| `/inbox`    | Staff    | The capture log: every WhatsApp message received and what happened to it                  |
+| `/users`    | Admin    | Staff accounts and roles                                                                  |
+| `/settings` | Everyone | Account and theme                                                                         |
+
+Press **Ctrl+Shift+P** (⌘⇧P on a Mac) anywhere for the command palette.
+
+## WhatsApp webhook
+
+`/api/whatsapp/webhook` answers Meta's `GET` verification and receives messages by `POST`. Each message is checked against the app secret, stored (deduplicated by WhatsApp message id) before the response is sent, then parsed in the background. A storage failure returns 500 so Meta redelivers. Messages that cannot be read are kept with status `failed` and appear on the overview and in the capture log.
+
+Check verification locally:
 
 ```sh
-NEXT_PUBLIC_SUPABASE_URL=<API_URL>
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<PUBLISHABLE_KEY>
-SUPABASE_SECRET_KEY=<SECRET_KEY>
+curl "http://localhost:7000/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=$WHATSAPP_VERIFY_TOKEN&hub.challenge=ok"
 ```
 
-Do not commit real values. `SUPABASE_SECRET_KEY` is server-only; `NEXT_PUBLIC_*` values are safe for browser clients only when they are publishable local values.
+## Demo tools
 
-### Review dashboard + database migrations
+In `next dev` only, admins get **Demo tools** in the sidebar: switch to any staff or tenant account, send 1 to 100 simulated WhatsApp payments, and add or clear sample data. See the root [`README.md`](../../README.md#demo-tools) for the recording walkthrough.
 
-Local development uses `.env`; copy `.env.example` if `.env` does not exist and fill in the local Supabase values. `SUPABASE_SECRET_KEY` is server-only and must never use a `NEXT_PUBLIC_` prefix or be exposed to browser code.
+## Database
+
+Migrations live in `supabase/migrations`; database tests in `supabase/tests`. Run these in `apps/web`:
 
 ```sh
-pnpm supabase start
-pnpm supabase db push
-pnpm supabase test db
+pnpm supabase migration up   # apply new migrations to the local database
+pnpm supabase test db        # run the pgTAP tests
 ```
+
+Every table has Row Level Security. Staff policies use `private.has_app_access()`; tenants read only their own rows through `private.current_tenant_id()`. Payment status changes go through `public.review_payment`, which writes the review history.
+
+Local Studio, Mailpit and the other service URLs are printed by `pnpm supabase status`.
+
+## Checks
 
 ```sh
-Supabase Studio / Dashboard: http://127.0.0.1:21349
-Direct project page: http://127.0.0.1:21349/project/default
-STUDIO_URL=http://127.0.0.1:21349
-
+pnpm run lint
+pnpm run check-types
+vp check
 ```
-
-Apply checkpointed migrations in `supabase/migrations` with `pnpm supabase db push`. The initial migration creates `profiles`, `payments`, and `audit_log`; `profiles.role` supports `admin` + `employee`; active members can work with payments, and active admins manage users + roles + payment deletion. RLS policies are enforced in Supabase. Audit events are inserted by database triggers. The dashboard migration adds `get_payment_dashboard`, returning JSON counts + recent payments in one payment-table read. Do not reset an existing local database unless you intend to discard its data.
-
-Bootstrap the first active admin in Supabase Auth + `profiles`, then sign in. Admins can create + manage additional admins + employees in **Settings** or **Users**.

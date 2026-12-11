@@ -38,10 +38,56 @@ export type CaptureHealth = {
   receivedToday: number;
 };
 
-/** One page of captured WhatsApp messages, newest first. */
-export function inboundMessagesQueryOptions(status: InboundStatusFilter, page: number) {
+/** Drops characters that are syntax in PostgREST's `or=(...)` filter. */
+function searchPattern(search: string): string | null {
+  const term = search.replace(/[^\p{L}\p{N}\s+.@-]/gu, " ").trim();
+  return term ? `%${term}%` : null;
+}
+
+function searchOrFilter(search: string): string | null {
+  const pattern = searchPattern(search);
+  return pattern
+    ? ["from_name", "from_phone", "body", "provider_message_id"]
+        .map((column) => `${column}.ilike.${pattern}`)
+        .join(",")
+    : null;
+}
+
+/** Message counts for each status in the filter menu, under the current search. */
+export function inboundStatusCountsQueryOptions(search: string) {
+  const searchFilter = searchOrFilter(search);
   return queryOptions({
-    queryKey: [...queryKeys.inbound, "list", status, page],
+    queryKey: [...queryKeys.inbound, "status-counts", search],
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<Record<InboundStatusFilter, number>> => {
+      const supabase = getSupabaseBrowserClient();
+      const entries = await Promise.all(
+        inboundStatusValues.map(async (status) => {
+          let query = supabase
+            .from("inbound_messages")
+            .select("id", { count: "exact", head: true });
+          if (status !== "all") query = query.eq("processing_status", status);
+          if (searchFilter) query = query.or(searchFilter);
+          const { count, error } = await query;
+          if (error) throw new Error(error.message);
+          return [status, count ?? 0] as const;
+        }),
+      );
+      return Object.fromEntries(entries) as Record<InboundStatusFilter, number>;
+    },
+  });
+}
+
+/** One page of captured WhatsApp messages, newest first. */
+export function inboundMessagesQueryOptions(
+  status: InboundStatusFilter,
+  search: string,
+  page: number,
+) {
+  const searchFilter = searchOrFilter(search);
+
+  return queryOptions({
+    queryKey: [...queryKeys.inbound, "list", status, search, page],
     placeholderData: keepPreviousData,
     queryFn: async (): Promise<Page<InboundMessage>> => {
       const supabase = getSupabaseBrowserClient();
@@ -53,6 +99,7 @@ export function inboundMessagesQueryOptions(status: InboundStatusFilter, page: n
           .order("received_at", { ascending: false })
           .order("id", { ascending: false });
         if (status !== "all") query = query.eq("processing_status", status);
+        if (searchFilter) query = query.or(searchFilter);
         return query.range(from, to);
       };
 
@@ -62,6 +109,7 @@ export function inboundMessagesQueryOptions(status: InboundStatusFilter, page: n
       if (error?.code === "PGRST103") {
         let head = supabase.from("inbound_messages").select("id", { count: "exact", head: true });
         if (status !== "all") head = head.eq("processing_status", status);
+        if (searchFilter) head = head.or(searchFilter);
         current = clampPage(current, (await head).count ?? 0);
         ({ data, count, error } = await fetchPage(current));
       }

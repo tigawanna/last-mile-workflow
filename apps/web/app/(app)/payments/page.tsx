@@ -1,6 +1,5 @@
 "use client";
 
-import { useDebouncedValue } from "@tanstack/react-pacer/debouncer";
 import { useQuery } from "@tanstack/react-query";
 import {
   CircleAlertIcon,
@@ -13,6 +12,7 @@ import {
 import { useQueryState } from "nuqs";
 import { Suspense, useState } from "react";
 
+import { ListToolbar } from "@/components/list-toolbar";
 import { PageHeader } from "@/components/page-header";
 import { PaymentSheet } from "@/components/payment-sheet";
 import { PaymentsTable } from "@/components/payments-table";
@@ -30,11 +30,10 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCurrentProfile } from "@/hooks/use-current-profile";
+import { useListSearch } from "@/hooks/use-list-search";
 import { pageParam } from "@/lib/pagination";
 import { paymentMethodValues } from "@/lib/payment-form";
 import {
@@ -42,14 +41,12 @@ import {
   paymentViewLabels,
   paymentViewValues,
   periodDescriptions,
-  type PaymentView,
 } from "@/lib/payment-views";
 import {
   paymentMethodFilterValues,
   paymentMethodParam,
   paymentViewParam,
   periodParam,
-  searchParam,
   tenantPhoneParam,
 } from "@/lib/search-params";
 import type { Payment } from "@/lib/supabase";
@@ -72,14 +69,12 @@ function Payments() {
   const [period, setPeriod] = useQueryState("period", periodParam.withDefault("all"));
   const [view, setView] = useQueryState("view", paymentViewParam);
   const [method, setMethod] = useQueryState("method", paymentMethodParam);
-  const [search, setSearch] = useQueryState("q", searchParam);
+  const { text: search, setText: setSearch, term: searchTerm, searching } = useListSearch();
   const [tenantPhone, setTenantPhone] = useQueryState("tenant", tenantPhoneParam);
 
   const [page, setPage] = useQueryState("page", pageParam);
-  // Typing updates the box at once; the query waits until typing pauses.
-  const [debouncedSearch] = useDebouncedValue(search, { wait: 300 });
 
-  const filters = { period, method, tenantPhone, search: debouncedSearch };
+  const filters = { period, method, tenantPhone, search: searchTerm };
   const paymentsQuery = useQuery(paymentsQueryOptions({ ...filters, view, page }));
   const countsQuery = useQuery(paymentViewCountsQueryOptions(filters));
   const payments = paymentsQuery.data?.rows ?? [];
@@ -176,43 +171,32 @@ function Payments() {
       ) : null}
 
       <Card className="gap-0 py-0">
-        <Tabs
-          value={view}
-          onValueChange={(next: PaymentView) => {
-            void setView(next);
-            resetPage();
+        <ListToolbar
+          search={{
+            value: search,
+            onChange: (value) => {
+              void setSearch(value || null);
+              resetPage();
+            },
+            placeholder: "Tenant, phone, property, M-Pesa code",
+            label: "Search payments",
+            searching,
+          }}
+          filter={{
+            label: "Filter by status",
+            value: view,
+            options: paymentViewValues.map((value) => ({
+              value,
+              label: paymentViewLabels[value],
+              count: viewCounts?.[value],
+              tone: value === "disputed" ? "destructive" : undefined,
+            })),
+            onChange: (next) => {
+              void setView(next);
+              resetPage();
+            },
           }}
         >
-          <div className="overflow-x-auto border-b px-4 pt-2">
-            <TabsList variant="line" className="h-10">
-              {paymentViewValues.map((value) => (
-                <TabsTrigger key={value} value={value} className="flex-none px-2">
-                  {paymentViewLabels[value]}
-                  <Badge variant="secondary" className="tabular-nums">
-                    {viewCounts?.[value] ?? "…"}
-                  </Badge>
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-        </Tabs>
-
-        <div className="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center">
-          <InputGroup className="lg:max-w-xs">
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              type="search"
-              value={search}
-              onChange={(event) => {
-                void setSearch(event.target.value || null);
-                resetPage();
-              }}
-              placeholder="Tenant, phone, property, M-Pesa code"
-              aria-label="Search payments"
-            />
-          </InputGroup>
           <NativeSelect
             aria-label="Filter by payment method"
             value={method}
@@ -245,16 +229,14 @@ function Payments() {
               </Button>
             </Badge>
           ) : null}
-          <div className="lg:ml-auto">
-            <PeriodToggle
-              value={period}
-              onChange={(next) => {
-                void setPeriod(next);
-                resetPage();
-              }}
-            />
-          </div>
-        </div>
+          <PeriodToggle
+            value={period}
+            onChange={(next) => {
+              void setPeriod(next);
+              resetPage();
+            }}
+          />
+        </ListToolbar>
 
         <CardContent className="px-0">
           <PaymentsTable
