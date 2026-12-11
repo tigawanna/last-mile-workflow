@@ -1,0 +1,16 @@
+{
+  "projectId": "p_d62a981a2aec",
+  "tool": "expo",
+  "data": {
+    "brandColor": "#0f100f",
+    "splashBackground": "#ffffff",
+    "imageWidth": 200,
+    "foregroundSize": 660,
+    "splashLogoSize": 620,
+    "noMonochrome": false,
+    "writeConfig": true,
+    "outDir": "assets/images",
+    "sourceAssetIds": {}
+  },
+  "updatedAt": "2026-12-11T12:18:38.814Z"
+}

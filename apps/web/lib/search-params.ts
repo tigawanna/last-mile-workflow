@@ -11,3 +11,7 @@ export const paymentMethodParam =
   parseAsStringLiteral(paymentMethodFilterValues).withDefault("all");
 export const searchParam = parseAsString.withDefault("");
 export const tenantPhoneParam = parseAsString;
+
+export const tenantFilterValues = ["all", "unpaid", "paid", "unidentified"] as const;
+export type TenantFilter = (typeof tenantFilterValues)[number];
+export const tenantFilterParam = parseAsStringLiteral(tenantFilterValues).withDefault("all");

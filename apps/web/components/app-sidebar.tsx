@@ -8,15 +8,19 @@ import {
   HomeIcon,
   InboxIcon,
   LayoutDashboardIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
   ReceiptTextIcon,
   SettingsIcon,
   UserRoundIcon,
   UsersIcon,
   WalletCardsIcon,
+  WifiOffIcon,
   type LucideIcon,
 } from "lucide-react";
 
 import { DashboardSidebarUser } from "@/components/dashboard-sidebar-user";
+import { DevToolsMenuItem } from "@/components/dev/dev-tools-sheet";
 import {
   Sidebar,
   SidebarContent,
@@ -32,6 +36,7 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
+import type { LiveStatus } from "@/hooks/use-realtime-sync";
 import type { WorkspaceMode } from "@/hooks/use-workspace-mode";
 import type { AppProfile } from "@/lib/supabase";
 import { captureHealthQueryOptions } from "@/src/data-access-layer/inbound/inbound-query-options";
@@ -79,13 +84,15 @@ export function AppSidebar({
   profile,
   email,
   mode,
+  live,
 }: {
   profile: AppProfile | null;
   email: string | null;
   mode: WorkspaceMode;
+  live: LiveStatus;
 }) {
   const pathname = usePathname();
-  const { setOpenMobile } = useSidebar();
+  const { setOpenMobile, toggleSidebar, state, isMobile } = useSidebar();
   const isStaff = mode.kind === "staff";
   const isAdmin = mode.kind === "staff" && mode.isAdmin;
   const summaryQuery = useQuery({ ...paymentSummaryQueryOptions("all"), enabled: isStaff });
@@ -160,16 +167,45 @@ export function AppSidebar({
         ) : null}
 
         <SidebarGroup className="mt-auto">
-          <SidebarGroupContent>{renderLinks(accountNavigation)}</SidebarGroupContent>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {live === "offline" ? (
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    tooltip="Live updates stopped. Refresh the page."
+                    onClick={() => window.location.reload()}
+                    className="text-destructive"
+                  >
+                    <WifiOffIcon />
+                    <span>Offline: refresh</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ) : null}
+              {isMobile ? null : (
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    tooltip={state === "expanded" ? "Collapse sidebar" : "Expand sidebar"}
+                    onClick={toggleSidebar}
+                  >
+                    {state === "expanded" ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
+                    <span>Collapse sidebar</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+            </SidebarMenu>
+            {renderLinks(accountNavigation)}
+            <SidebarMenu>
+              <DevToolsMenuItem
+                isAdmin={isAdmin}
+                adminName={profile?.full_name ?? email ?? "Admin"}
+              />
+            </SidebarMenu>
+          </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
 
       <SidebarFooter>
-        <DashboardSidebarUser
-          profile={profile}
-          email={email}
-          canViewAs={isAdmin || (mode.kind === "tenant" && mode.preview)}
-        />
+        <DashboardSidebarUser profile={profile} email={email} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

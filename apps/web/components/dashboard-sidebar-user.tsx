@@ -1,13 +1,11 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { ChevronsUpDownIcon, EyeIcon, EyeOffIcon, LogOutIcon, SettingsIcon } from "lucide-react";
-import { useState } from "react";
+import { ChevronsUpDownIcon, LogOutIcon, SettingsIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { themeOptions, useTheme, type Theme } from "@/components/theme-provider";
-import { useViewAs, ViewAsDialog } from "@/components/view-as";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -33,14 +31,10 @@ import { signOutMutationOptions } from "@/src/data-access-layer/auth/auth-mutati
 export function DashboardSidebarUser({
   profile,
   email,
-  canViewAs,
 }: {
   profile: AppProfile | null;
   email: string | null;
-  canViewAs: boolean;
 }) {
-  const viewAs = useViewAs();
-  const [viewAsOpen, setViewAsOpen] = useState(false);
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebar();
   const { theme, setTheme } = useTheme();
@@ -119,18 +113,6 @@ export function DashboardSidebarUser({
               </DropdownMenuRadioGroup>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            {canViewAs && viewAs.tenant ? (
-              <DropdownMenuItem onClick={viewAs.stop}>
-                <EyeOffIcon />
-                Back to admin view
-              </DropdownMenuItem>
-            ) : null}
-            {canViewAs && !viewAs.tenant ? (
-              <DropdownMenuItem onClick={() => setViewAsOpen(true)}>
-                <EyeIcon />
-                View as tenant…
-              </DropdownMenuItem>
-            ) : null}
             <DropdownMenuItem
               render={<Link href="/settings" onClick={() => setOpenMobile(false)} />}
             >
@@ -143,14 +125,6 @@ export function DashboardSidebarUser({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <ViewAsDialog
-          open={viewAsOpen}
-          onOpenChange={setViewAsOpen}
-          onStarted={() => {
-            setOpenMobile(false);
-            router.push("/");
-          }}
-        />
       </SidebarMenuItem>
     </SidebarMenu>
   );

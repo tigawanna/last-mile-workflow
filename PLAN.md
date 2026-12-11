@@ -65,7 +65,18 @@ Migrations `20261211100000_tenant_role.sql` and `20261211100100_capture_and_revi
 
 - [x] `tenants` table (phone in E.164, alternate phones, property, unit, monthly rent, rent start). `/tenants` shows "paid in full this month: X of Y", unidentified senders, search, and add/edit in a sheet.
 - [x] `tenant` role. Tenants sign in and see `/` as **My payments**: left to pay this month, confirmed this month, waiting for confirmation, overall balance since rent start, a 6-month bar chart, and their payment list with plain labels ("Being checked", "Confirmed"). RLS limits them to their own tenant row and payments. Staff pages redirect them home.
-- [x] **View as tenant** (admin user menu): renders the tenant dashboard for any tenant, with a banner and a way back. It reads with the admin's own session; it does not sign in as the tenant.
+- [x] Replaced the "view as tenant" preview with real impersonation in Demo tools (below).
+
+### Phase 1b: Demo tools, live updates, detail views (2026-12-11)
+
+The dashboard is recorded for demos rather than deployed, so these favour a smooth walkthrough.
+
+- [x] **Demo tools** sheet (sidebar, `components/dev/`), only in `next dev` or with `NEXT_PUBLIC_DEV_TOOLS=true`. Routes under `/api/dev` return 404 otherwise and require an admin.
+  - **Switch user**: signs the browser in as any staff member or tenant via a one-time magic-link token (`/api/dev/impersonate`). Tenants without a login get one (`tenant-<id>@demo.invalid`). The admin's own session is kept in localStorage; the banner's "Back to …" restores it.
+  - **Incoming WhatsApp payments**: 1/10/50/100 messages, all at once or spread over 30 s / 2 min, optionally with messy ones (unknown numbers, half payments, screenshots, Buy Goods texts, resent codes, chatter). Each is a Meta-shaped payload run through the real store-and-process path. The run continues with the sheet closed; the sidebar shows progress.
+  - **Sample data**: add 10 tenants, add 3 months of reconciled past rent, clear everything simulated (markers in `lib/dev/demo-data.ts`). Seed data is untouched.
+- [x] **Realtime** (`hooks/use-realtime-sync.ts`, migration `20261211120000_realtime.sql`): payments, messages, tenants and reviews stream to every open screen. Changes are batched into one refetch, staff get a toast for new payments, and the header shows Live / Offline. Tenants receive only their own rows (RLS).
+- [x] **Detail dialogs**: clicking a payment row opens details, "read from the message vs saved now" with amended fields marked, the WhatsApp message, what the parser reads, the raw Meta message object, review history, and actions (verify, dispute, reject, edit, delete). Clicking a capture-log row opens the message with Retry and Open payment.
 - [x] Seed: `admin@email.com` (admin), `test@email.com` (employee), `tenant@email.com` (tenant, linked to Sample Amina Njoroge). The password is the email. It also seeds 13 tenants, 10 WhatsApp messages (two failed, one chatter) and one unknown sender ("Sample G. Kiptoo") to try Identify.
 - [x] Self-signups are now inactive until an admin enables them. Previously a self-signup was an active employee who could read every payment.
 
@@ -75,7 +86,7 @@ Change these if they are wrong; each is cheap to reverse now.
 
 - **Webhook runs in the Next.js app**, not a separate worker. One deploy, and `after()` covers the post-response processing.
 - **Reject key is N / Delete.** The brief said "plus and nani keys", which could not be pinned to specific keys.
-- **View as tenant is a preview, not impersonation.** True impersonation would mint a session for the tenant (`auth.admin.generateLink` server-side) and would need an audit trail and a hard way back. For demos the preview shows the same screen without that risk.
+- **Impersonation is dev-only and unaudited.** Fine for recorded demos. If this is ever deployed, either remove it or add an audit row per switch and an admin-only server check on the way back.
 - **Balance is computed here** (option A below): `monthly_rent × rent periods since rent_start_date − verified payments`. It ignores deposits, arrears from before the start date and penalties.
 - **No model fallback yet.** Messages the regex cannot read are marked `failed` for a person. Add the model step (Phase 4 key and settings) before the OCR step.
 

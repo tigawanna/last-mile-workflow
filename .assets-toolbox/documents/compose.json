@@ -3,8 +3,8 @@
   "tool": "compose",
   "data": {
     "name": "Untitled",
-    "svg": "",
-    "viewport": { "zoom": 2.3094282890863034, "tx": 136.7017370166997, "ty": 221.79866619156144 }
+    "svg": "\u003ctext x=\"190.69\" y=\"374.32\" fill=\"#1f2937\" font-family=\"Inter, sans-serif\" font-size=\"24\" id=\"n6\"\u003eText\u003c/text\u003e",
+    "viewport": { "zoom": 1.7949909856398965, "tx": 60.527469528278715, "ty": 228.72927992235847 }
   },
-  "updatedAt": "2026-12-11T11:09:34.034Z"
+  "updatedAt": "2026-12-11T12:19:18.516Z"
 }

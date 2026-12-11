@@ -7,12 +7,14 @@ import {
   CircleAlertIcon,
   MoreHorizontalIcon,
   PencilIcon,
+  ReceiptTextIcon,
   Trash2Icon,
   XCircleIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
+import { PaymentDetailDialog } from "@/components/payment-detail-dialog";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -66,6 +68,7 @@ export function PaymentsTable({
 }) {
   const queryClient = useQueryClient();
   const [pendingDelete, setPendingDelete] = useState<Payment | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
 
   async function invalidatePayments() {
     await Promise.all([
@@ -133,6 +136,7 @@ export function PaymentsTable({
                 (setStatus.isPending && setStatus.variables?.paymentId === payment.id) ||
                 (deletePayment.isPending && deletePayment.variables === payment.id)
               }
+              onOpen={() => setDetailId(payment.id)}
               onEdit={() => onEdit(payment)}
               onSetStatus={(decision) =>
                 setStatus.mutate({
@@ -149,6 +153,18 @@ export function PaymentsTable({
           ))}
         </TableBody>
       </Table>
+
+      <PaymentDetailDialog
+        paymentId={detailId}
+        onOpenChange={(open) => {
+          if (!open) setDetailId(null);
+        }}
+        onEdit={(payment) => {
+          setDetailId(null);
+          onEdit(payment);
+        }}
+        canDelete={canDelete}
+      />
 
       <AlertDialog
         open={pendingDelete !== null}
@@ -188,6 +204,7 @@ function PaymentRow({
   payment,
   canDelete,
   busy,
+  onOpen,
   onEdit,
   onSetStatus,
   onDelete,
@@ -195,6 +212,7 @@ function PaymentRow({
   payment: Payment;
   canDelete: boolean;
   busy: boolean;
+  onOpen: () => void;
   onEdit: () => void;
   onSetStatus: (decision: "accept" | "reject" | "dispute") => void;
   onDelete: () => void;
@@ -203,7 +221,20 @@ function PaymentRow({
   const location = [payment.property_name, payment.unit].filter(Boolean).join(" · ");
 
   return (
-    <TableRow data-busy={busy || undefined} className="data-busy:opacity-60">
+    <TableRow
+      data-busy={busy || undefined}
+      tabIndex={0}
+      aria-label={`Open payment from ${payment.tenant_name}`}
+      className="cursor-pointer data-busy:opacity-60"
+      onClick={(event) => {
+        // Links, buttons and menu items inside the row keep their own behaviour.
+        if ((event.target as HTMLElement).closest("a, button, [role=menuitem]")) return;
+        onOpen();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && event.target === event.currentTarget) onOpen();
+      }}
+    >
       <TableCell className="max-w-56 pl-4">
         <div className="truncate font-medium" title={payment.tenant_name}>
           {payment.tenant_name}
@@ -256,6 +287,10 @@ function PaymentRow({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
             <DropdownMenuGroup>
+              <DropdownMenuItem onClick={onOpen}>
+                <ReceiptTextIcon />
+                View details
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={onEdit}>
                 <PencilIcon />
                 Edit details

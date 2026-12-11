@@ -2,7 +2,6 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { useViewAs } from "@/components/view-as";
 import { useCurrentProfile } from "@/hooks/use-current-profile";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { queryKeys } from "@/src/data-access-layer/query-keys";
@@ -10,12 +9,11 @@ import { queryKeys } from "@/src/data-access-layer/query-keys";
 export type WorkspaceMode =
   | { kind: "loading" }
   | { kind: "staff"; isAdmin: boolean }
-  | { kind: "tenant"; tenantId: string | null; preview: boolean; name: string | null };
+  | { kind: "tenant"; tenantId: string | null; name: string | null };
 
-/** Staff see the review workspace; tenants (or an admin previewing one) see their own dashboard. */
+/** Staff see the review workspace; tenants see their own dashboard. */
 export function useWorkspaceMode(): WorkspaceMode {
   const { profile, userId, isAdmin, isLoading } = useCurrentProfile();
-  const { tenant: previewTenant } = useViewAs();
   const isTenant = profile?.role === "tenant";
 
   const ownTenantQuery = useQuery({
@@ -37,12 +35,8 @@ export function useWorkspaceMode(): WorkspaceMode {
     return {
       kind: "tenant",
       tenantId: ownTenantQuery.data?.id ?? null,
-      preview: false,
       name: ownTenantQuery.data?.full_name ?? null,
     };
-  }
-  if (previewTenant) {
-    return { kind: "tenant", tenantId: previewTenant.id, preview: true, name: previewTenant.name };
   }
   return { kind: "staff", isAdmin };
 }

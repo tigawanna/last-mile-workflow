@@ -1,0 +1,27 @@
+{
+  "projectId": "p_d62a981a2aec",
+  "tool": "brand",
+  "data": {
+    "plate": "#0f100f",
+    "copySvg": false,
+    "ogEnabled": true,
+    "ogTitle": "last-mile-workflow",
+    "ogDescription": "",
+    "ogSiteLabel": "",
+    "ogWidth": 1200,
+    "ogHeight": 630,
+    "manifestEnabled": true,
+    "name": "last-mile-workflow",
+    "shortName": "",
+    "themeColor": "#0f100f",
+    "backgroundColor": "#0f100f",
+    "startUrl": "/",
+    "display": "standalone",
+    "outDir": "out",
+    "ogDraft": null,
+    "ogAssetId": "",
+    "sourceAssetId": "",
+    "initialized": true
+  },
+  "updatedAt": "2026-12-11T12:18:34.644Z"
+}

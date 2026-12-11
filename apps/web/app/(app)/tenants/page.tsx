@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowRightIcon,
   CircleAlertIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -11,14 +12,22 @@ import {
   UserRoundIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useQueryState } from "nuqs";
+import { Suspense, useState } from "react";
 
 import { PageHeader } from "@/components/page-header";
 import { TenantForm } from "@/components/tenant-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,7 +59,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatAmount } from "@/lib/payment-views";
+import { tenantFilterParam, tenantFilterValues, type TenantFilter } from "@/lib/search-params";
 import { queryKeys } from "@/src/data-access-layer/query-keys";
 import {
   emptyTenantForm,
@@ -72,7 +83,44 @@ function monthStatus(
   return { label: "Not yet", variant: "outline" };
 }
 
+const filterLabels: Record<TenantFilter, string> = {
+  all: "All",
+  unpaid: "Not paid in full",
+  paid: "Paid in full",
+  unidentified: "Unidentified",
+};
+
+/** Which filter a tenant falls under. Unidentified senders are only counted there. */
+function matchesFilter(tenant: TenantWithMonth, filter: TenantFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "unidentified") return tenant.full_name === null;
+  if (tenant.full_name === null || !tenant.active) return false;
+  const isPaid = monthStatus(tenant)?.label === "Paid";
+  return filter === "paid" ? isPaid : !isPaid;
+}
+
 export default function TenantsPage() {
+  return (
+    <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+      <Tenants />
+    </Suspense>
+  );
+}
+
+function emptyDescription(total: number, show: TenantFilter, term: string): string {
+  if (total === 0) {
+    return "Add tenants by hand, or they appear automatically when a new number sends a payment.";
+  }
+  if (show === "all") return "Try a different name, number or unit.";
+  return `No tenants under “${filterLabels[show]}”${term ? " match the search" : ""}.`;
+}
+
+function filterHref(filter: TenantFilter) {
+  return filter === "all" ? "/tenants" : `/tenants?show=${filter}`;
+}
+
+function Tenants() {
+  const [show, setShow] = useQueryState("show", tenantFilterParam);
   const queryClient = useQueryClient();
   const tenantsQuery = useQuery(tenantsQueryOptions);
   const [search, setSearch] = useState("");
@@ -93,20 +141,28 @@ export default function TenantsPage() {
   const paid = named.filter((tenant) => monthStatus(tenant)?.label === "Paid").length;
   const unnamed = tenants.length - tenants.filter((tenant) => tenant.full_name).length;
   const term = search.trim().toLowerCase();
-  const visible = tenants.filter((tenant) =>
-    [
-      tenant.full_name,
-      tenant.whatsapp_name,
-      tenant.phone_e164,
-      tenant.property_name,
-      tenant.unit,
-      ...tenant.alternate_phones,
-    ]
-      .filter(Boolean)
-      .join(" ")
-      .toLowerCase()
-      .includes(term),
-  );
+  const counts = Object.fromEntries(
+    tenantFilterValues.map((filter) => [
+      filter,
+      tenants.filter((tenant) => matchesFilter(tenant, filter)).length,
+    ]),
+  ) as Record<TenantFilter, number>;
+  const visible = tenants
+    .filter((tenant) => matchesFilter(tenant, show))
+    .filter((tenant) =>
+      [
+        tenant.full_name,
+        tenant.whatsapp_name,
+        tenant.phone_e164,
+        tenant.property_name,
+        tenant.unit,
+        ...tenant.alternate_phones,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(term),
+    );
 
   async function submit(values: TenantFormValues) {
     try {
@@ -138,6 +194,17 @@ export default function TenantsPage() {
         <Card>
           <CardHeader>
             <CardDescription>Paid in full this month</CardDescription>
+            <CardAction>
+              <Button
+                variant="outline"
+                size="sm"
+                render={<Link href={filterHref("unpaid")} />}
+                nativeButton={false}
+              >
+                Who hasn&apos;t
+                <ArrowRightIcon data-icon="inline-end" />
+              </Button>
+            </CardAction>
             <CardTitle className="flex items-baseline gap-1.5 text-3xl font-semibold tabular-nums">
               {tenantsQuery.isPending ? <Skeleton className="h-8 w-16" /> : paid}
               {tenantsQuery.isPending ? null : (
@@ -157,6 +224,17 @@ export default function TenantsPage() {
         <Card>
           <CardHeader>
             <CardDescription>Unidentified numbers</CardDescription>
+            <CardAction>
+              <Button
+                variant="outline"
+                size="sm"
+                render={<Link href={filterHref("unidentified")} />}
+                nativeButton={false}
+              >
+                Show them
+                <ArrowRightIcon data-icon="inline-end" />
+              </Button>
+            </CardAction>
             <CardTitle className="text-3xl font-semibold tabular-nums">
               {tenantsQuery.isPending ? <Skeleton className="h-8 w-16" /> : unnamed}
             </CardTitle>
@@ -178,6 +256,29 @@ export default function TenantsPage() {
       ) : null}
 
       <Card className="gap-0 py-0">
+        <Tabs value={show} onValueChange={(next: TenantFilter) => void setShow(next)}>
+          <div className="overflow-x-auto overflow-y-hidden border-b px-4 pt-2">
+            <TabsList variant="line" className="h-10">
+              {tenantFilterValues.map((filter) => (
+                <TabsTrigger key={filter} value={filter} className="flex-none px-2">
+                  {filterLabels[filter]}
+                  {tenantsQuery.isPending ? null : (
+                    <Badge
+                      variant={
+                        filter === "unidentified" && counts[filter] > 0
+                          ? "warning-light"
+                          : "secondary"
+                      }
+                      className="tabular-nums"
+                    >
+                      {counts[filter]}
+                    </Badge>
+                  )}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+        </Tabs>
         <div className="border-b p-4">
           <InputGroup className="sm:max-w-xs">
             <InputGroupAddon>
@@ -208,11 +309,7 @@ export default function TenantsPage() {
                 <EmptyTitle>
                   {tenants.length === 0 ? "No tenants yet" : "No matching tenants"}
                 </EmptyTitle>
-                <EmptyDescription>
-                  {tenants.length === 0
-                    ? "Add tenants by hand, or they appear automatically when a new number sends a payment."
-                    : "Try a different name, number or unit."}
-                </EmptyDescription>
+                <EmptyDescription>{emptyDescription(tenants.length, show, term)}</EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : null}

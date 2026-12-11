@@ -5,10 +5,12 @@ import { paymentViewStatuses, periodStart, type Period } from "@/lib/payment-vie
 import { queryKeys } from "@/src/data-access-layer/query-keys";
 import {
   getSupabaseBrowserClient,
+  type InboundMessage,
   type Payment,
   type PaymentInsert,
   type PaymentStatus,
   type PaymentUpdate,
+  type Tenant,
 } from "@/lib/supabase";
 
 export type SavePaymentInput = {
@@ -167,4 +169,34 @@ function toPaymentPayload(values: PaymentFormValues) {
 function nullable(value: string): string | null {
   const trimmed = value.trim();
   return trimmed.length === 0 ? null : trimmed;
+}
+
+export type PaymentDetail = Payment & {
+  inbound_message: InboundMessage | null;
+  tenant: Pick<
+    Tenant,
+    "id" | "full_name" | "phone_e164" | "whatsapp_name" | "property_name" | "unit" | "monthly_rent"
+  > | null;
+};
+
+/** One payment with the WhatsApp message it came from (including the raw webhook payload). */
+export function paymentDetailQueryOptions(paymentId: string | null) {
+  return queryOptions({
+    queryKey: [...queryKeys.payments, "detail", paymentId],
+    queryFn: async (): Promise<PaymentDetail | null> => {
+      if (!paymentId) return null;
+      const { data, error } = await getSupabaseBrowserClient()
+        .from("payments")
+        .select(
+          `*,
+          inbound_message:inbound_messages!payments_inbound_message_id_fkey(*),
+          tenant:tenants(id, full_name, phone_e164, whatsapp_name, property_name, unit, monthly_rent)`,
+        )
+        .eq("id", paymentId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    enabled: paymentId !== null,
+  });
 }

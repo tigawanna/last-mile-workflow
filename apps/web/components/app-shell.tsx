@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 
 import { AppSidebar, navigationLabel, tenantPaths } from "@/components/app-sidebar";
-import { ViewAsBanner, ViewAsProvider } from "@/components/view-as";
+import { ImpersonationBanner } from "@/components/dev/impersonation-banner";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -15,9 +15,9 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 import { useWorkspaceMode } from "@/hooks/use-workspace-mode";
 import type { AppProfile } from "@/lib/supabase";
-import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
@@ -90,18 +90,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const profile = profileQuery.data ?? null;
-  const isAdmin = profile?.role === "admin" && profile.is_active;
 
   if (profileQuery.isSuccess && (!profile || !profile.is_active)) {
     return <AwaitingAccess email={user.email ?? null} />;
   }
 
   return (
-    <ViewAsProvider enabled={isAdmin}>
-      <ShellLayout profile={profile} email={user.email ?? null} pathname={pathname}>
-        {children}
-      </ShellLayout>
-    </ViewAsProvider>
+    <ShellLayout profile={profile} email={user.email ?? null} pathname={pathname}>
+      {children}
+    </ShellLayout>
   );
 }
 
@@ -119,6 +116,7 @@ function ShellLayout({
   const router = useRouter();
   const mode = useWorkspaceMode();
   const blockedForTenant = mode.kind === "tenant" && !tenantPaths.includes(pathname);
+  const live = useRealtimeSync(profile?.id ?? null, mode.kind === "staff");
 
   useEffect(() => {
     if (blockedForTenant) router.replace("/");
@@ -126,12 +124,12 @@ function ShellLayout({
 
   return (
     <SidebarProvider>
-      <AppSidebar profile={profile} email={email} mode={mode} />
+      <AppSidebar profile={profile} email={email} mode={mode} live={live} />
       <SidebarInset>
-        <ViewAsBanner />
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur supports-backdrop-filter:bg-background/80">
+        <ImpersonationBanner />
+        {/* Phones only: the sidebar is an off-canvas sheet there and needs an opener. */}
+        <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4 md:hidden">
           <SidebarTrigger className="-ml-1" />
-          <Separator orientation="vertical" className="mr-2 data-vertical:h-4" />
           <span className="text-sm font-medium">{navigationLabel(pathname, mode)}</span>
         </header>
         <div className="@container/main flex flex-1 flex-col gap-6 p-4 md:p-6">

@@ -3,13 +3,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { CircleAlertIcon, InboxIcon, MessageSquarePlusIcon, RotateCwIcon } from "lucide-react";
-import Link from "next/link";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Suspense, useState } from "react";
 
+import { CaptureHealthAlert } from "@/components/capture-health-alert";
+import { InboundDetailDialog } from "@/components/inbound-detail-dialog";
+import { processingStatusMeta, ProcessingStatusBadge } from "@/components/message-source";
 import { PageHeader } from "@/components/page-header";
+import { PaymentDetailDialog } from "@/components/payment-detail-dialog";
+import { PaymentSheet } from "@/components/payment-sheet";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -46,27 +50,12 @@ import {
   inboundStatusValues,
   manualCaptureMutationOptions,
   retryInboundMutationOptions,
-  STUCK_AFTER_MINUTES,
   type InboundStatusFilter,
   type ProcessingResult,
 } from "@/src/data-access-layer/inbound/inbound-query-options";
+import { useCurrentProfile } from "@/hooks/use-current-profile";
+import type { InboundMessage, Payment } from "@/lib/supabase";
 import { queryKeys } from "@/src/data-access-layer/query-keys";
-
-type StatusMeta = { label: string; variant: BadgeProps["variant"] };
-
-const statusMeta: Record<ProcessingResult["status"], StatusMeta> = {
-  pending: { label: "Pending", variant: "secondary" },
-  processed: { label: "Captured", variant: "success-light" },
-  duplicate: { label: "Duplicate", variant: "outline" },
-  ignored: { label: "Not a payment", variant: "outline" },
-  failed: { label: "Failed", variant: "destructive-light" },
-};
-
-function metaFor(status: string): StatusMeta {
-  return (
-    statusMeta[status as ProcessingResult["status"]] ?? { label: status, variant: "secondary" }
-  );
-}
 
 const filterLabels: Record<InboundStatusFilter, string> = {
   all: "All",
@@ -91,6 +80,10 @@ function Inbox() {
   const queryClient = useQueryClient();
   const [status, setStatus] = useQueryState("status", statusParam);
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [selected, setSelected] = useState<InboundMessage | null>(null);
+  const [paymentId, setPaymentId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Payment | null | undefined>(undefined);
+  const { isAdmin } = useCurrentProfile();
   const messagesQuery = useQuery(inboundMessagesQueryOptions(status));
   const healthQuery = useQuery(captureHealthQueryOptions);
   const retry = useMutation({
@@ -100,6 +93,10 @@ function Inbox() {
 
   const health = healthQuery.data;
   const messages = messagesQuery.data ?? [];
+  // Keep the open message current as Realtime refetches the list.
+  const openMessage = selected
+    ? (messages.find((message) => message.id === selected.id) ?? selected)
+    : null;
 
   return (
     <>
@@ -114,19 +111,15 @@ function Inbox() {
         }
       />
 
-      {health && (health.failed > 0 || health.stuck > 0) ? (
-        <Alert variant="destructive">
-          <CircleAlertIcon />
-          <AlertTitle>
-            {health.failed} failed{health.stuck > 0 ? `, ${health.stuck} stuck` : ""}
-          </AlertTitle>
-          <AlertDescription>
-            Failed messages need a person: retry after fixing the cause, or open WhatsApp and
-            capture the payment by hand. Stuck means received but not processed after{" "}
-            {STUCK_AFTER_MINUTES} minutes; retry them.
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      <CaptureHealthAlert
+        action={
+          status === "failed" ? null : (
+            <Button size="sm" variant="outline" onClick={() => void setStatus("failed")}>
+              Show failed
+            </Button>
+          )
+        }
+      />
 
       <p className="text-sm text-muted-foreground">
         Received today:{" "}
@@ -145,7 +138,7 @@ function Inbox() {
 
       <Card className="gap-0 py-0">
         <Tabs value={status} onValueChange={(next: InboundStatusFilter) => void setStatus(next)}>
-          <div className="overflow-x-auto border-b px-4 pt-2">
+          <div className="overflow-x-auto overflow-y-hidden border-b px-4 pt-2">
             <TabsList variant="line" className="h-10">
               {inboundStatusValues.map((value) => (
                 <TabsTrigger key={value} value={value} className="flex-none px-2">
@@ -200,7 +193,21 @@ function Inbox() {
               </TableHeader>
               <TableBody>
                 {messages.map((message) => (
-                  <TableRow key={message.id} className="align-top">
+                  <TableRow
+                    key={message.id}
+                    tabIndex={0}
+                    aria-label={`Open message from ${message.from_name ?? message.from_phone}`}
+                    className="cursor-pointer align-top"
+                    onClick={(event) => {
+                      if ((event.target as HTMLElement).closest("a, button")) return;
+                      setSelected(message);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && event.target === event.currentTarget) {
+                        setSelected(message);
+                      }
+                    }}
+                  >
                     <TableCell className="pl-4 text-muted-foreground tabular-nums">
                       {format(new Date(message.received_at), "d MMM, HH:mm")}
                       {message.channel === "manual" ? <div className="text-xs">By hand</div> : null}
@@ -220,9 +227,7 @@ function Inbox() {
                       </p>
                     </TableCell>
                     <TableCell className="max-w-64 whitespace-normal">
-                      <Badge variant={metaFor(message.processing_status).variant}>
-                        {metaFor(message.processing_status).label}
-                      </Badge>
+                      <ProcessingStatusBadge status={message.processing_status} />
                       {message.processing_error ? (
                         <p className="mt-1 text-xs text-muted-foreground">
                           {message.processing_error}
@@ -234,12 +239,7 @@ function Inbox() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          render={
-                            <Link
-                              href={`/payments?tenant=${encodeURIComponent(message.from_phone)}`}
-                            />
-                          }
-                          nativeButton={false}
+                          onClick={() => setPaymentId(message.payment_id)}
                         >
                           View payment
                         </Button>
@@ -265,6 +265,34 @@ function Inbox() {
       </Card>
 
       <ManualCaptureSheet open={captureOpen} onOpenChange={setCaptureOpen} />
+      <InboundDetailDialog
+        message={openMessage}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelected(null);
+            retry.reset();
+          }
+        }}
+        onOpenPayment={(id) => {
+          setSelected(null);
+          setPaymentId(id);
+        }}
+        onRetry={(id) => retry.mutate(id)}
+        retrying={retry.isPending}
+        retryError={retry.error}
+      />
+      <PaymentDetailDialog
+        paymentId={paymentId}
+        onOpenChange={(open) => {
+          if (!open) setPaymentId(null);
+        }}
+        onEdit={(payment) => {
+          setPaymentId(null);
+          setEditing(payment);
+        }}
+        canDelete={isAdmin}
+      />
+      <PaymentSheet payment={editing} onClose={() => setEditing(undefined)} />
     </>
   );
 }
@@ -381,7 +409,7 @@ function ManualCaptureSheet({
           ) : null}
           {capture.data ? (
             <Alert>
-              <AlertTitle>{metaFor(capture.data.status).label}</AlertTitle>
+              <AlertTitle>{processingStatusMeta(capture.data.status).label}</AlertTitle>
               <AlertDescription>
                 {resultCopy[capture.data.status]}
                 {capture.data.error ? ` ${capture.data.error}` : ""}
