@@ -1,5 +1,6 @@
 "use client";
 
+import { MyMessagesCard } from "@/components/outbound-messages";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { CircleAlertIcon, ReceiptTextIcon, UserRoundXIcon } from "lucide-react";
@@ -230,6 +231,8 @@ export function TenantDashboard({ tenantId }: { tenantId: string | null }) {
           </CardContent>
         </Card>
       </section>
+
+      <MyMessagesCard />
     </>
   );
 }

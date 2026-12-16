@@ -3,14 +3,17 @@
 import { useFormatForDisplay, useHotkey } from "@tanstack/react-hotkeys";
 import { useMutation } from "@tanstack/react-query";
 import {
+  BookUpIcon,
   CheckIcon,
   ClipboardCheckIcon,
   CommandIcon,
   FlaskConicalIcon,
   HomeIcon,
   InboxIcon,
+  LandmarkIcon,
   LayoutDashboardIcon,
   LogOutIcon,
+  MessageSquareWarningIcon,
   PanelLeftIcon,
   ReceiptTextIcon,
   SettingsIcon,
@@ -69,12 +72,29 @@ function usePaletteOpen(): boolean {
 
 type PageCommand = { href: string; label: string; icon: LucideIcon; keywords?: string[] };
 
+const adminPages: PageCommand[] = [
+  {
+    href: "/reconciliation",
+    label: "Reconciliation",
+    icon: LandmarkIcon,
+    keywords: ["bank", "statement", "month end", "import"],
+  },
+  { href: "/export", label: "Export to accounting", icon: BookUpIcon, keywords: ["webhook"] },
+  { href: "/users", label: "Staff", icon: UsersIcon },
+];
+
 const staffPages: PageCommand[] = [
   { href: "/", label: "Overview", icon: LayoutDashboardIcon, keywords: ["dashboard", "home"] },
   { href: "/review", label: "Review", icon: ClipboardCheckIcon, keywords: ["queue", "verify"] },
   { href: "/payments", label: "Payments", icon: ReceiptTextIcon },
   { href: "/tenants", label: "Tenants", icon: UserRoundIcon },
   { href: "/inbox", label: "Capture log", icon: InboxIcon, keywords: ["whatsapp", "messages"] },
+  {
+    href: "/disputes",
+    label: "Disputes",
+    icon: MessageSquareWarningIcon,
+    keywords: ["statement", "missing", "notice"],
+  },
 ];
 
 const staffShortcuts: PageCommand[] = [
@@ -124,7 +144,7 @@ export function CommandPalette({ mode }: { mode: WorkspaceMode }) {
   }
 
   const pages: PageCommand[] = isStaff
-    ? [...staffPages, ...(isAdmin ? [{ href: "/users", label: "Staff", icon: UsersIcon }] : [])]
+    ? [...staffPages, ...(isAdmin ? adminPages : [])]
     : [{ href: "/", label: "My payments", icon: HomeIcon }];
 
   return (

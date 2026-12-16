@@ -4,10 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
+  BookUpIcon,
   ClipboardCheckIcon,
   HomeIcon,
   InboxIcon,
+  LandmarkIcon,
   LayoutDashboardIcon,
+  MessageSquareWarningIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   ReceiptTextIcon,
@@ -40,6 +43,7 @@ import {
 import type { LiveStatus } from "@/hooks/use-realtime-sync";
 import type { WorkspaceMode } from "@/hooks/use-workspace-mode";
 import type { AppProfile } from "@/lib/supabase";
+import { disputeCountsQueryOptions } from "@/src/data-access-layer/disputes/disputes-query-options";
 import { captureHealthQueryOptions } from "@/src/data-access-layer/inbound/inbound-query-options";
 import { paymentSummaryQueryOptions } from "@/src/data-access-layer/payments/payments-query-options";
 
@@ -47,7 +51,7 @@ type NavigationItem = {
   href: string;
   label: string;
   icon: LucideIcon;
-  badge?: "review" | "capture";
+  badge?: "review" | "capture" | "disputes";
 };
 
 const workspaceNavigation: NavigationItem[] = [
@@ -56,11 +60,16 @@ const workspaceNavigation: NavigationItem[] = [
   { href: "/payments", label: "Payments", icon: ReceiptTextIcon },
   { href: "/tenants", label: "Tenants", icon: UserRoundIcon },
   { href: "/inbox", label: "Capture log", icon: InboxIcon, badge: "capture" },
+  { href: "/disputes", label: "Disputes", icon: MessageSquareWarningIcon, badge: "disputes" },
 ];
 
 const tenantNavigation: NavigationItem[] = [{ href: "/", label: "My payments", icon: HomeIcon }];
 
-const adminNavigation: NavigationItem[] = [{ href: "/users", label: "Staff", icon: UsersIcon }];
+const adminNavigation: NavigationItem[] = [
+  { href: "/reconciliation", label: "Reconciliation", icon: LandmarkIcon },
+  { href: "/export", label: "Export to accounting", icon: BookUpIcon },
+  { href: "/users", label: "Staff", icon: UsersIcon },
+];
 
 const accountNavigation: NavigationItem[] = [
   { href: "/settings", label: "Settings", icon: SettingsIcon },
@@ -98,9 +107,11 @@ export function AppSidebar({
   const isAdmin = mode.kind === "staff" && mode.isAdmin;
   const summaryQuery = useQuery({ ...paymentSummaryQueryOptions("all"), enabled: isStaff });
   const healthQuery = useQuery({ ...captureHealthQueryOptions, enabled: isStaff });
+  const disputesQuery = useQuery({ ...disputeCountsQueryOptions, enabled: isStaff });
   const badges = {
     review: summaryQuery.data?.unverified ?? 0,
     capture: (healthQuery.data?.failed ?? 0) + (healthQuery.data?.stuck ?? 0),
+    disputes: disputesQuery.data?.waiting ?? 0,
   };
 
   function renderLinks(items: NavigationItem[]) {
@@ -118,7 +129,7 @@ export function AppSidebar({
             </SidebarMenuButton>
             {item.badge && badges[item.badge] > 0 ? (
               <SidebarMenuBadge
-                className={item.badge === "capture" ? "text-destructive" : undefined}
+                className={item.badge === "review" ? undefined : "text-destructive"}
                 aria-label={`${badges[item.badge]} need attention`}
               >
                 {badges[item.badge]}

@@ -49,6 +49,16 @@ function priceLine(model: ExtractionModel): string {
   return `${usd(model.promptPerMillion)} in · ${usd(model.completionPerMillion)} out per million tokens`;
 }
 
+/** "gemini flash" finds "Google: Gemini 3 Flash": every word, in any order, name or id. */
+function matchesEveryWord(model: ExtractionModel, query: string): boolean {
+  const haystack = `${model.name} ${model.id}`.toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => haystack.includes(word));
+}
+
 function modelDescription(
   selected: ExtractionModel | null,
   savedId: string | null,
@@ -161,6 +171,7 @@ export function ModelExtractionSettings({ userId }: { userId: string }) {
             value={selected}
             itemToStringLabel={(model: ExtractionModel) => model.name}
             isItemEqualToValue={(a: ExtractionModel, b: ExtractionModel) => a.id === b.id}
+            filter={matchesEveryWord}
             onValueChange={(model: ExtractionModel | null) => {
               if (model) save(settings.model_extraction_enabled, model.id);
             }}

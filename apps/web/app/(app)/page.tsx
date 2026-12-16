@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRightIcon, CircleAlertIcon, ReceiptTextIcon } from "lucide-react";
+import { ArrowRightIcon, BookUpIcon, CircleAlertIcon, ReceiptTextIcon } from "lucide-react";
 import Link from "next/link";
 import { useQueryState } from "nuqs";
 import { Suspense, useState } from "react";
@@ -38,6 +38,7 @@ import { useListSearch } from "@/hooks/use-list-search";
 import { useWorkspaceMode } from "@/hooks/use-workspace-mode";
 import { periodDescriptions } from "@/lib/payment-views";
 import { periodParam } from "@/lib/search-params";
+import { readyToExportCountQueryOptions } from "@/src/data-access-layer/accounting/accounting-query-options";
 import type { Payment } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import {
@@ -96,6 +97,8 @@ function Overview() {
         }
       />
 
+      <ExportReadyNotice />
+
       {error ? (
         <Alert variant="destructive">
           <CircleAlertIcon />
@@ -120,8 +123,8 @@ function Overview() {
           value={summary?.disputed}
           loading={summaryQuery.isPending}
           description="M-Pesa code missing from the bank statement"
-          href={paymentsHref("disputed")}
-          linkLabel="Investigate"
+          href="/disputes"
+          linkLabel="Tell tenants"
           tone="destructive"
         />
       </section>
@@ -338,5 +341,27 @@ function ActionCard({
         <p className="text-xs text-muted-foreground">{description}</p>
       </CardFooter>
     </Card>
+  );
+}
+
+/** Admins: verified payments the accounting system has not been sent yet. */
+function ExportReadyNotice() {
+  const { isAdmin } = useCurrentProfile();
+  const readyQuery = useQuery({ ...readyToExportCountQueryOptions, enabled: isAdmin });
+  const ready = readyQuery.data ?? 0;
+  if (!isAdmin || ready === 0) return null;
+  return (
+    <Alert>
+      <BookUpIcon />
+      <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+        <span>
+          {ready.toLocaleString()} verified {ready === 1 ? "payment has" : "payments have"} not been
+          sent to accounting.
+        </span>
+        <Button size="sm" variant="outline" render={<Link href="/export" />} nativeButton={false}>
+          Open export
+        </Button>
+      </AlertDescription>
+    </Alert>
   );
 }

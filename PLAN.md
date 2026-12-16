@@ -113,30 +113,36 @@ Migration `20261217090000_model_extraction.sql`.
 - [x] Review dialog shows the screenshot and a "Read by model · <model id>" badge; payment details already compare what was read with what is saved. The capture log dialog shows the screenshot.
 - [ ] **Run it against a real key.** The chain was checked against a stubbed OpenRouter response (request shape, tool call, image part, token usage, validation). No live call has been made yet: add `OPENROUTER_API_KEY`, turn on model reading, send a messy Demo tools run and check that screenshots and Buy Goods texts land in review with sensible fields. If the chosen model handles tool calls badly, pick another in Settings.
 
-### Day 2 (2026-12-18): month-end reconciliation and dispute messages
+### Day 2: reconciliation and dispute messages (built 2026-12-16)
 
-- [ ] Migration: add `dispute_template` to `workspace_settings`; `reconciliation_runs` (`period`, `file_path`, `run_by`, `run_at`, `matched_count`, `disputed_count`, `unclaimed_count`), `payments.reconciliation_run_id`, a `reconcile_payments` RPC that sets statuses and writes `payment_reviews` rows (`decision` gains `reconciled`) in one transaction.
-- [ ] `/reconciliation` (admin): upload the statement as CSV or XLSX for a month. The file goes to Storage. Parse in a route handler; search **every cell** for each payment's `transaction_reference`, because banks put the M-Pesa code in different columns.
-- [ ] Preview before applying: verified and found → `reconciled`; unverified and found → `reconciled` (listed separately); verified and not found → `disputed`; codes on the statement that match no payment → "on the statement, not claimed", shown for follow-up but not stored as payments.
-- [ ] Reconciliation never touches rejected payments and never moves a payment out of `disputed`. Resolving a dispute is a reviewer action.
-- [ ] Demo tools: **Download a sample statement** for the current month, built from verified payments with a few codes left out and a few extra lines added, so the preview has all four groups.
-- [ ] Migration: `messages_outbound` (tenant, payment, template, rendered body, provider message id, status `simulated | sent | failed`, cost, sent_by, sent_at). Staff read, server writes.
-- [ ] Dispute messages: from the disputed list, select payments, edit the template in place with variables `{tenant_name}`, `{code}`, `{amount}`, `{payment_date}`, `{period}`, preview the rendered message per tenant, then send. The default template is kept from the old plan:
+Migrations `20261217120000_reconciliation_and_outbound.sql` and `20261217120100_statements_bucket.sql`.
 
-  > We received a payment message from you with code `{code}`, but we could not find that code on this month's bank statement. Kindly contact us, come to the office to confirm this, or check your records and send a corrected message.
+- [x] `reconciliation_runs`, `payments.reconciliation_run_id`, `payment_reviews.decision` gains `reconciled`. The matching rule lives once, in `private.reconciliation_plan`; `preview_reconciliation` reads it and `reconcile_payments` applies it in one transaction, re-checking each payment's status under lock and writing a review row per change.
+- [x] `/reconciliation` (admin): month, `.xlsx` or `.csv` upload (stored in the private `statements` bucket), preview, apply. `lib/reconciliation/statement.ts` reads every cell of every sheet and collects anything shaped like an M-Pesa code, so column layout does not matter.
+- [x] Preview groups: verified and found → reconciled; unreviewed, tenant named, found → reconciled (shown separately); unreviewed, sender unknown, found → left alone until identified; verified and not found → disputed; statement codes that match no payment → "on the statement, not claimed", shown but not stored.
+- [x] Only M-Pesa payments (`m_pesa_paybill`, `m_pesa_confirmation`) paid during the month are considered. Rejected, failed, disputed and reconciled payments are never touched.
+- [x] Demo tools: "Sample statement (.xlsx / .csv)" on the reconciliation page, built from the database with three approved codes left off and three unclaimed lines. The M-Pesa code sits inside the narrative text.
+- [x] `messages_outbound` (staff read all; tenants read their own) and `payments.dispute_notified_at`. `workspace_settings.dispute_template` holds the default notice.
+- [x] `/disputes` (staff): disputed payments, "Not told yet / Told / All", search, paging, select, edit the notice with placeholder buttons (`{tenant_name}`, `{code}`, `{amount}`, `{payment_date}`, `{period}`, `{unit}`), see it rendered for a selected tenant, send. Admins can save the edited notice as the default. Sidebar badge counts disputes not told yet.
+- [x] `lib/whatsapp/send.ts`: Graph API text message with `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`; `simulated` without them. Messages go to the tenant's own number, never an alternate.
+- [x] Payment details have a "Sent to tenant" tab; the tenant's home page shows "Messages from the office".
+- [ ] Live WhatsApp: a dispute notice is usually outside the 24-hour window, so Meta requires an approved template. Mapping the notice to a template is a live-setup task and is not built.
 
-- [ ] Outbound client in `lib/whatsapp/send.ts`: simulated without `WHATSAPP_ACCESS_TOKEN`; with it, a Graph API text message. Business-initiated messages outside the 24-hour window need a Meta-approved template; that mapping is a live-setup task and is noted in the app README, not built.
-- [ ] The tenant's payment page and the payment details show messages sent about that payment.
+### Day 3: accounting export (built 2026-12-16)
 
-### Day 3 (2026-12-19): accounting export, docs, recording prep
+Migration `20261217150000_accounting_export.sql`.
 
-- [ ] Migration: add `accounting_webhook_url` to `workspace_settings`; `accounting_exports` (`sent_by`, `sent_at`, `payment_count`, `total_amount`, `response_status`, `response_body`), `payments.accounting_export_id`.
-- [ ] `/export` (admin): verified payments not yet exported, all selected by default, with totals. **Send N payments to accounting** POSTs one JSON batch to `workspace_settings.accounting_webhook_url`, signed with HMAC-SHA256 in an `X-Signature-256` header (`ACCOUNTING_WEBHOOK_SECRET`) and carrying an idempotency key per payment. A non-2xx response leaves the payments unexported and shows the error.
-- [ ] Dev-only receiver `/api/dev/accounting-sink` that checks the signature and stores what it received, plus a panel in Demo tools showing the last batches, so the export is visible without a real accounting system.
-- [ ] Overview: cards or links for "ready to export" and "disputed, not yet messaged".
-- [ ] Docs: README stack and flow lose the "(planned)" labels for what was built; `apps/web/README.md` gains the new env vars (`OPENROUTER_API_KEY`, `WHATSAPP_ACCESS_TOKEN`, `ACCOUNTING_WEBHOOK_SECRET`) and pages.
-- [ ] Walkthrough for the recording: messy run → model-read screenshot in review → verify → export → statement import → dispute message → tenant sees it.
-- [ ] `pnpm run check-types`, `vp check`, `pnpm test`, `pnpm build`.
+- [x] `workspace_settings.accounting_webhook_url`, `accounting_exports` (destination, count, total, pending/delivered/failed, response), `payments.accounting_export_id`.
+- [x] `/export` (admin): destination URL, verified and reconciled payments not yet exported (paged), send all ready (up to 500) or the ticked ones. One JSON batch signed with HMAC-SHA256 in `X-Signature-256` (`ACCOUNTING_WEBHOOK_SECRET`), `Idempotency-Key` per batch and `idempotency_key` per payment. Payments are marked exported only on a 2xx; the batch row keeps the receiver's answer either way.
+- [x] Dev-only receiver `/api/dev/accounting-sink`: checks the signature and that the amounts add up, answers with what it booked. "Use demo receiver" fills its URL. It stores nothing; the batch history on `/export` shows its answers.
+- [x] Overview: admins see how many verified payments have not been sent to accounting; the Disputed card links to `/disputes`.
+- [x] Sidebar and command palette: Disputes (staff), Reconciliation and Export to accounting (admin).
+
+### Still open from the schedule
+
+- [ ] Run model reading against a real OpenRouter key (see Day 1).
+- [ ] Walkthrough for the recording: messy run → model-read screenshot in review → verify → statement import → dispute notice → tenant sees it → export.
+- [ ] Database tests (pgTAP) for `reconcile_payments` and the new RLS policies. Skipped for the demo by agreement; add before anything is deployed.
 
 ### Deferred
 

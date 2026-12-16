@@ -26,21 +26,22 @@ Capture
 Review queue
         │  staff accept, amend or reject each payment; every decision is audited
         ▼
-Accounting export (planned)
-        │  an admin sends verified payments to the accounting system's webhook
+Accounting export
+        │  an admin sends verified payments to the accounting system's webhook, signed
         ▼
-Month-end reconciliation (planned)
+Month-end reconciliation
         │  bank statement imported; codes found → reconciled, missing → disputed
         ▼
-Dispute message to the tenant (planned)
+Dispute notice to the tenant, from an editable template
 ```
 
 ## Stack
 
 - **Next.js** (App Router) with TypeScript: staff dashboard, tenant portal and the WhatsApp webhook in one app.
 - **Supabase**: Postgres, Auth, Storage, Realtime and Row Level Security. Every status change goes through a database function that writes the review history.
-- **WhatsApp Cloud API** (Meta): inbound webhook with `X-Hub-Signature-256` verification; outbound messages are planned.
+- **WhatsApp Cloud API** (Meta): inbound webhook with `X-Hub-Signature-256` verification, media download, and outbound text messages (logged as simulated when no token is set).
 - **OpenRouter** through **LangChain.js**: a model reads messages the regex cannot, including screenshots of the SMS, into a Zod schema. Off until an admin turns it on; every call and its cost is logged.
+- **ExcelJS**: reads bank statements in `.xlsx`; CSV is parsed in-house.
 - **TanStack Query and TanStack Form** with **Zod**, **nuqs** for URL state, stock **shadcn/ui** components.
 - **Turborepo** and **pnpm**; **Vite+** (`vp`) for lint, format and tests.
 
@@ -89,7 +90,14 @@ Available only under `next dev` (or with `NEXT_PUBLIC_DEV_TOOLS=true`) and only 
 
 **Ctrl+Shift+P** (⌘⇧P on a Mac) opens the command palette anywhere in the app.
 
-A walkthrough of the whole loop: send 50 messages over 2 minutes, watch the overview and review queue fill, switch to a tenant, switch back and verify one of their payments, switch to the tenant again and see it confirmed without a reload.
+A walkthrough of the whole loop:
+
+1. Send 50 messy messages over 2 minutes and watch the overview and review queue fill. With model reading on, screenshots land in review with a "Read by model" badge.
+2. Verify a batch in **Review**.
+3. On **Reconciliation**, download the sample statement for the month, upload it, preview and apply. A few verified payments become disputed.
+4. On **Disputes**, select them, adjust the notice and send. Without a WhatsApp token the messages are logged as simulated.
+5. Switch to one of those tenants: the notice is on their page.
+6. Back as admin, on **Export to accounting**, choose "Use demo receiver" and send the verified payments.
 
 ## Status and plan
 

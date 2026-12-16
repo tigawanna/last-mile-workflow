@@ -44,16 +44,19 @@ Self-signups at `/signup` are created inactive; an admin turns them on in Staff.
 
 ## Pages
 
-| Path        | Who      | What it shows                                                                             |
-| ----------- | -------- | ----------------------------------------------------------------------------------------- |
-| `/`         | Staff    | Captured, verified, unverified and disputed counts for a period, plus the latest payments |
-| `/`         | Tenant   | What they paid this month, what is waiting for confirmation, and their balance            |
-| `/review`   | Staff    | Payments waiting for a person. Enter verifies, Esc closes, amended fields are recorded    |
-| `/payments` | Staff    | Every payment, searchable and filterable by status, method and period                     |
-| `/tenants`  | Staff    | Tenants, who has paid in full this month, and numbers not yet matched to a tenant         |
-| `/inbox`    | Staff    | The capture log: every WhatsApp message received and what happened to it                  |
-| `/users`    | Admin    | Staff accounts and roles                                                                  |
-| `/settings` | Everyone | Account and theme. Admins also get model reading: on/off, model, this month's spend       |
+| Path              | Who      | What it shows                                                                             |
+| ----------------- | -------- | ----------------------------------------------------------------------------------------- |
+| `/`               | Staff    | Captured, verified, unverified and disputed counts for a period, plus the latest payments |
+| `/`               | Tenant   | What they paid this month, what is waiting for confirmation, and their balance            |
+| `/review`         | Staff    | Payments waiting for a person. Enter verifies, Esc closes, amended fields are recorded    |
+| `/payments`       | Staff    | Every payment, searchable and filterable by status, method and period                     |
+| `/tenants`        | Staff    | Tenants, who has paid in full this month, and numbers not yet matched to a tenant         |
+| `/inbox`          | Staff    | The capture log: every WhatsApp message received and what happened to it                  |
+| `/disputes`       | Staff    | Payments missing from the bank statement; send the tenant a notice from a template        |
+| `/reconciliation` | Admin    | Import the month's bank statement (.xlsx or .csv), preview, apply                         |
+| `/export`         | Admin    | Send verified payments to the accounting system's webhook as a signed batch               |
+| `/users`          | Admin    | Staff accounts and roles                                                                  |
+| `/settings`       | Everyone | Account and theme. Admins also get model reading: on/off, model, this month's spend       |
 
 Press **Ctrl+Shift+P** (⌘⇧P on a Mac) anywhere for the command palette.
 
@@ -72,6 +75,12 @@ Check verification locally:
 ```sh
 curl "http://localhost:7000/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=$WHATSAPP_VERIFY_TOKEN&hub.challenge=ok"
 ```
+
+## Reconciliation, disputes and export
+
+- **Reconciliation** reads every cell of the statement for M-Pesa codes, then `private.reconciliation_plan` decides what changes. The preview and `reconcile_payments` both use it, so what you preview is what is applied. Statements are kept in the private `statements` bucket.
+- **Disputes** sends each tenant the notice rendered with their own code, amount and dates (`lib/dispute-template.ts`). With `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` set it uses the Graph API; otherwise each send is logged as `simulated` in `messages_outbound`.
+- **Export** POSTs one JSON batch to the URL set on `/export`, with `X-Signature-256: sha256=<HMAC of the body>` and an `Idempotency-Key`. Payments are marked exported only on a 2xx. In development, "Use demo receiver" points it at `/api/dev/accounting-sink`, which checks the signature and totals.
 
 ## Demo tools
 

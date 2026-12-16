@@ -21,6 +21,7 @@ import {
 } from "@/components/message-source";
 import { PaymentMedia } from "@/components/payment-media";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
+import { PaymentMessages } from "@/components/outbound-messages";
 import { ReviewHistory } from "@/components/review/review-history";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -165,6 +166,7 @@ export function PaymentDetailDialog({
                 <TabsTrigger value="details">Details</TabsTrigger>
                 <TabsTrigger value="message">WhatsApp message</TabsTrigger>
                 <TabsTrigger value="history">Review history</TabsTrigger>
+                <TabsTrigger value="sent">Sent to tenant</TabsTrigger>
               </TabsList>
               <TabsContent value="details" className="flex flex-col gap-4">
                 <DetailsGrid payment={payment} />
@@ -175,6 +177,9 @@ export function PaymentDetailDialog({
               </TabsContent>
               <TabsContent value="history">
                 <ReviewHistory paymentId={payment.id} />
+              </TabsContent>
+              <TabsContent value="sent">
+                <PaymentMessages paymentId={payment.id} />
               </TabsContent>
             </Tabs>
           ) : null}

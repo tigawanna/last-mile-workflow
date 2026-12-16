@@ -1,7 +1,8 @@
 import "server-only";
 
-import type { User } from "@supabase/supabase-js";
+import { createClient, type User } from "@supabase/supabase-js";
 
+import type { Database } from "@/lib/database.types";
 import { getSupabaseAdminClient, type AdminClient } from "@/lib/supabase-admin";
 
 export class ApiError extends Error {
@@ -16,18 +17,35 @@ export class ApiError extends Error {
 
 type StaffRole = "admin" | "employee";
 
+function bearerToken(request: Request): string | null {
+  const authorization = request.headers.get("authorization");
+  if (!authorization?.startsWith("Bearer ")) return null;
+  return authorization.slice("Bearer ".length).trim() || null;
+}
+
+/**
+ * A Supabase client that acts as the caller, so RLS and `auth.uid()` apply. Use it for
+ * database functions that check who is calling (`reconcile_payments`); the service-role
+ * client would bypass those checks.
+ */
+export function callerClient(request: Request) {
+  const token = bearerToken(request);
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!token) throw new ApiError(401, "Authentication required.");
+  if (!url || !key) throw new Error("Supabase URL + publishable key are not configured.");
+  return createClient<Database>(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+}
+
 async function requireRole(
   request: Request,
   allowed: readonly StaffRole[],
   deniedMessage: string,
 ): Promise<{ user: User; adminClient: AdminClient; role: StaffRole }> {
-  const authorization = request.headers.get("authorization");
-
-  if (!authorization?.startsWith("Bearer ")) {
-    throw new ApiError(401, "Authentication required.");
-  }
-
-  const accessToken = authorization.slice("Bearer ".length).trim();
+  const accessToken = bearerToken(request);
   if (!accessToken) {
     throw new ApiError(401, "Authentication required.");
   }

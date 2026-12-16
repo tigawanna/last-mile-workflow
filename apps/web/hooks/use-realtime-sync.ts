@@ -11,12 +11,21 @@ import { queryKeys } from "@/src/data-access-layer/query-keys";
 export type LiveStatus = "connecting" | "live" | "offline";
 
 const affectedKeys: Record<string, QueryKey[]> = {
-  payments: [queryKeys.payments, queryKeys.dashboard, queryKeys.tenants, queryKeys.inbound],
+  payments: [
+    queryKeys.payments,
+    queryKeys.dashboard,
+    queryKeys.tenants,
+    queryKeys.inbound,
+    queryKeys.disputes,
+    queryKeys.accountingExports,
+  ],
   payment_reviews: [queryKeys.payments],
   inbound_messages: [queryKeys.inbound, queryKeys.dashboard],
   tenants: [queryKeys.tenants, queryKeys.payments],
   workspace_settings: [queryKeys.workspaceSettings],
   model_runs: [queryKeys.modelUsage],
+  reconciliation_runs: [queryKeys.reconciliationRuns],
+  messages_outbound: [queryKeys.outboundMessages, queryKeys.disputes],
 };
 
 const FLUSH_AFTER_MS = 300;
