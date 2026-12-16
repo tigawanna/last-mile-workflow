@@ -61,7 +61,12 @@ describe("sample payments", () => {
       }
       expect(payment.amount).toBeGreaterThan(0);
       expect(payment.currency).toBe("KES");
-      expect(payment.transaction_reference?.startsWith("SAMPLE-")).toBe(true);
+      if (payment.payment_method.startsWith("m_pesa")) {
+        // Shaped like a real M-Pesa code so reconciliation can find it on a statement.
+        expect(payment.transaction_reference).toMatch(/^TST[A-Z0-9]{7}$/);
+      } else {
+        expect(payment.transaction_reference?.startsWith("SAMPLE-")).toBe(true);
+      }
       expect(payment.payment_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(payment.rent_period).toBe("2026-12-01");
       expect(payment.notes).toContain("Sample data");

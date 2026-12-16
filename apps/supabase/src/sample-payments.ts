@@ -102,7 +102,7 @@ const sampleTemplates = [
     unit: "A1",
     amount: 2450.5,
     paymentMethod: "m_pesa_paybill",
-    transactionReference: "SAMPLE-MPESA-PB-001",
+    transactionReference: "TSTPB00001",
     status: "received",
     paymentDaysAgo: 4,
     proof: true,
@@ -113,7 +113,7 @@ const sampleTemplates = [
     unit: "B3",
     amount: 1800,
     paymentMethod: "m_pesa_confirmation",
-    transactionReference: "SAMPLE-MPESA-CF-002",
+    transactionReference: "TSTCF00002",
     status: "needs_review",
     paymentDaysAgo: 3,
     proof: true,
@@ -168,7 +168,7 @@ const sampleTemplates = [
     unit: "A3",
     amount: 2750,
     paymentMethod: "m_pesa_paybill",
-    transactionReference: "SAMPLE-MPESA-PB-007",
+    transactionReference: "TSTPB00007",
     status: "needs_review",
     paymentDaysAgo: 1,
     proof: true,
@@ -179,7 +179,7 @@ const sampleTemplates = [
     unit: "C1",
     amount: 3600,
     paymentMethod: "m_pesa_paybill",
-    transactionReference: "SAMPLE-MPESA-PB-008",
+    transactionReference: "TSTPB00008",
     status: "approved",
     paymentDaysAgo: 0,
     proof: true,
@@ -212,7 +212,7 @@ const sampleTemplates = [
     unit: "A2",
     amount: 2950,
     paymentMethod: "m_pesa_confirmation",
-    transactionReference: "SAMPLE-MPESA-CF-011",
+    transactionReference: "TSTCF00011",
     status: "approved",
     paymentDaysAgo: 4,
     proof: true,
@@ -223,7 +223,7 @@ const sampleTemplates = [
     unit: "C4",
     amount: 1900,
     paymentMethod: "m_pesa_paybill",
-    transactionReference: "SAMPLE-MPESA-PB-012",
+    transactionReference: "TSTPB00012",
     status: "rejected",
     paymentDaysAgo: 4,
     proof: true,
@@ -234,7 +234,7 @@ const sampleTemplates = [
     unit: "D2",
     amount: 2450,
     paymentMethod: "m_pesa_paybill",
-    transactionReference: "SAMPLE-MPESA-PB-013",
+    transactionReference: "TSTPB00013",
     status: "disputed",
     paymentDaysAgo: 12,
     proof: false,
@@ -424,7 +424,8 @@ export function buildSampleHistoryPayments(
     const rentPeriod = shiftedMonth(now, monthsAgo);
     const paymentDate = `${rentPeriod.slice(0, 7)}-03`;
     const createdAt = new Date(`${paymentDate}T09:00:00.000Z`).toISOString();
-    const reference = `SAMPLE-MPESA-PB-H0${monthsAgo}`;
+    // M-Pesa shape (10 letters and digits) so reconciliation can match it; TST marks test data.
+    const reference = `TSTPBH000${monthsAgo}`;
     return {
       id: sampleId(50 + monthsAgo),
       tenant_name: template.tenantName,
