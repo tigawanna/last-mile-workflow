@@ -78,7 +78,7 @@ curl "http://localhost:7000/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_t
 
 ## Reconciliation, disputes and export
 
-- **Reconciliation** reads every cell of the statement for M-Pesa codes, then `private.reconciliation_plan` decides what changes. The preview and `reconcile_payments` both use it, so what you preview is what is applied. Statements are kept in the private `statements` bucket.
+- **Reconciliation** reads every cell of the statement for M-Pesa codes, then `private.reconciliation_plan` decides what changes. The preview and `reconcile_payments` both use it, so what you preview is what is applied. A disputed payment whose code appears on a later import is moved to reconciled, which clears the dispute. Statements are kept in the private `statements` bucket.
 - **Disputes** sends each tenant the notice rendered with their own code, amount and dates (`lib/dispute-template.ts`). With `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` set it uses the Graph API; otherwise each send is logged as `simulated` in `messages_outbound`.
 - **Export** POSTs one JSON batch to the URL set on `/export`, with `X-Signature-256: sha256=<HMAC of the body>` and an `Idempotency-Key`. Payments are marked exported only on a 2xx. In development, "Use demo receiver" points it at `/api/dev/accounting-sink`, which checks the signature and totals.
 

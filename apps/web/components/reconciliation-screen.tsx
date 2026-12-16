@@ -66,6 +66,12 @@ const groupCopy: Record<PlanOutcome, { title: string; description: string; tone:
     description: "The bank received these, so they move to reconciled without a review.",
     tone: "border-info/40",
   },
+  clear_dispute: {
+    title: "Disputed before, now on the statement",
+    description:
+      "The bank has the payment after all, so the dispute is cleared and it moves to reconciled.",
+    tone: "border-success/40",
+  },
   dispute: {
     title: "Verified, but not on the statement",
     description: "Move to disputed. Send the tenants a dispute notice from Disputes.",
@@ -80,6 +86,7 @@ const groupCopy: Record<PlanOutcome, { title: string; description: string; tone:
 
 const groupOrder: PlanOutcome[] = [
   "dispute",
+  "clear_dispute",
   "reconcile_unverified",
   "identify_first",
   "reconcile",
@@ -157,7 +164,9 @@ export function ReconciliationScreen() {
   }
 
   const willReconcile = preview
-    ? preview.groups.reconcile.length + preview.groups.reconcile_unverified.length
+    ? preview.groups.reconcile.length +
+      preview.groups.reconcile_unverified.length +
+      preview.groups.clear_dispute.length
     : 0;
   const willDispute = preview?.groups.dispute.length ?? 0;
 
@@ -459,12 +468,10 @@ function RunsTable({ query }: { query: ReturnType<typeof useQuery<RunsData>> }) 
             </TableCell>
             <TableCell className="text-right tabular-nums">
               {run.matched_count}
-              {run.confirmed_unverified_count > 0 ? (
-                <span className="text-muted-foreground">
-                  {" "}
-                  ({run.confirmed_unverified_count} unreviewed)
-                </span>
-              ) : null}
+              <MatchedBreakdown
+                unreviewed={run.confirmed_unverified_count}
+                cleared={run.cleared_dispute_count}
+              />
             </TableCell>
             <TableCell className="text-right tabular-nums">
               {run.disputed_count > 0 ? (
@@ -489,3 +496,11 @@ function RunsTable({ query }: { query: ReturnType<typeof useQuery<RunsData>> }) 
 type RunsData = Awaited<
   ReturnType<NonNullable<(typeof reconciliationRunsQueryOptions)["queryFn"]>>
 >;
+
+function MatchedBreakdown({ unreviewed, cleared }: { unreviewed: number; cleared: number }) {
+  const parts: string[] = [];
+  if (unreviewed > 0) parts.push(`${unreviewed} unreviewed`);
+  if (cleared > 0) parts.push(`${cleared} cleared disputes`);
+  if (parts.length === 0) return null;
+  return <span className="text-muted-foreground"> ({parts.join(", ")})</span>;
+}

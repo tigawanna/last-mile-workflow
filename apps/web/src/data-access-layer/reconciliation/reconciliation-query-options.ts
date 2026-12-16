@@ -4,7 +4,12 @@ import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { authHeaders, postJson } from "@/src/data-access-layer/api";
 import { queryKeys } from "@/src/data-access-layer/query-keys";
 
-export type PlanOutcome = "reconcile" | "reconcile_unverified" | "identify_first" | "dispute";
+export type PlanOutcome =
+  | "reconcile"
+  | "reconcile_unverified"
+  | "clear_dispute"
+  | "identify_first"
+  | "dispute";
 
 export type PreviewPayment = {
   id: string;

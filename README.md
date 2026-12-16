@@ -94,7 +94,7 @@ A walkthrough of the whole loop:
 
 1. Send 50 messy messages over 2 minutes and watch the overview and review queue fill. With model reading on, screenshots land in review with a "Read by model" badge.
 2. Verify a batch in **Review**.
-3. On **Reconciliation**, download the sample statement for the month, upload it, preview and apply. A few verified payments become disputed.
+3. On **Reconciliation**, download the sample statement for the month, upload it, preview and apply. A few verified payments become disputed. Download and import a fresh statement later to show the bank's corrected copy clearing earlier disputes.
 4. On **Disputes**, select them, adjust the notice and send. Without a WhatsApp token the messages are logged as simulated.
 5. Switch to one of those tenants: the notice is on their page.
 6. Back as admin, on **Export to accounting**, choose "Use demo receiver" and send the verified payments.

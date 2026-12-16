@@ -54,7 +54,9 @@ export async function buildSampleStatement(
     .from("payments")
     .select("transaction_reference, amount, payment_date, tenant_name, tenant_phone, status")
     .in("payment_method", ["m_pesa_paybill", "m_pesa_confirmation"])
-    .in("status", ["approved", "reconciled", "received", "needs_review"])
+    // Disputed payments are listed too, as on a corrected statement, so a second import
+    // shows disputes being cleared.
+    .in("status", ["approved", "reconciled", "received", "needs_review", "disputed"])
     .not("transaction_reference", "is", null)
     .gte("payment_date", start)
     .lt("payment_date", end)

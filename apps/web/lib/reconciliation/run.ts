@@ -8,7 +8,12 @@ import { readStatement } from "./statement";
 
 export const STATEMENTS_BUCKET = "statements";
 
-export type PlanOutcome = "reconcile" | "reconcile_unverified" | "identify_first" | "dispute";
+export type PlanOutcome =
+  | "reconcile"
+  | "reconcile_unverified"
+  | "clear_dispute"
+  | "identify_first"
+  | "dispute";
 
 export type PreviewPayment = Pick<
   Payment,
@@ -92,6 +97,7 @@ export async function previewStatement(
   const groups: ReconciliationPreview["groups"] = {
     reconcile: [],
     reconcile_unverified: [],
+    clear_dispute: [],
     identify_first: [],
     dispute: [],
   };

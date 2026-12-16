@@ -501,6 +501,7 @@ export type Database = {
       };
       reconciliation_runs: {
         Row: {
+          cleared_dispute_count: number;
           confirmed_unverified_count: number;
           disputed_count: number;
           file_name: string | null;
@@ -515,6 +516,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          cleared_dispute_count?: number;
           confirmed_unverified_count?: number;
           disputed_count?: number;
           file_name?: string | null;
@@ -528,6 +530,7 @@ export type Database = {
           unclaimed_count?: number;
         };
         Update: {
+          cleared_dispute_count?: number;
           confirmed_unverified_count?: number;
           disputed_count?: number;
           file_name?: string | null;
@@ -677,6 +680,7 @@ export type Database = {
       reconcile_payments: {
         Args: { p_codes: string[]; p_file_name?: string; p_file_path: string; p_period: string };
         Returns: {
+          cleared_dispute_count: number;
           confirmed_unverified_count: number;
           disputed_count: number;
           file_name: string | null;
