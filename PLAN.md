@@ -1,12 +1,12 @@
 # Plan
 
-Last Mile Workflow captures rent payments that tenants forward as M-Pesa confirmation messages over WhatsApp, puts them in front of staff for verification, and flags the ones that do not match the bank statement at month end.
+Last Mile Workflow captures rent payments that tenants forward as M-Pesa confirmation messages over WhatsApp, puts them in front of staff for verification, sends verified payments to the accounting system, and flags the ones that do not match the bank statement at month end.
 
-This replaces the earlier keyword-list plan. Things that survived from it are noted inline; everything else was dropped.
+The project runs locally and is shown through Demo tools; nothing here assumes a hosted deployment. The remaining work is scheduled over three days, 2026-12-17 to 2026-12-19 (see [Schedule](#schedule)).
 
 ## Ground rules
 
-- A human verifies every payment. Regex or a model can pre-fill fields and suggest a status; neither approves.
+- A person verifies every payment, either in the review queue or by applying a bank-statement import they have previewed. Regex or a model can pre-fill fields; neither approves.
 - Dashboard numbers come from plain filtered queries (`select … where status in (…) and created_at >= …`), not bespoke RPCs. Add an RPC only when a query genuinely cannot be expressed through PostgREST.
 - Anything that costs the client money per use (outbound messages, model calls) is off by default, opt-in in Settings, and shows a cost estimate next to the switch.
 - A tenant's data is only ever looked up by an identity the server resolved (verified WhatsApp sender, signed-in session), never by an identifier the model or the message text supplied.
@@ -80,72 +80,79 @@ The dashboard is recorded for demos rather than deployed, so these favour a smoo
 - [x] Seed: `admin@email.com` (admin), `test@email.com` (employee), `tenant@email.com` (tenant, linked to Sample Amina Njoroge). The password is the email. It also seeds 13 tenants, 10 WhatsApp messages (two failed, one chatter) and one unknown sender ("Sample G. Kiptoo") to try Identify.
 - [x] Self-signups are now inactive until an admin enables them. Previously a self-signup was an active employee who could read every payment.
 
-## Decisions made without the product owner
+## Decisions
 
-Change these if they are wrong; each is cheap to reverse now.
+Each is cheap to reverse now; change it here if it is wrong.
 
-- **Webhook runs in the Next.js app**, not a separate worker. One deploy, and `after()` covers the post-response processing.
+- **No Cloudflare.** The webhook, model calls and background work run in the Next.js app with Supabase as the state. ADR-0002 is superseded by ADR-0004 in `docs/architecture-decisions.md`.
+- **Webhook runs in the Next.js app**, not a separate worker. `after()` covers the post-response processing.
+- **Models through OpenRouter, one message per call, sent as it arrives.** Batching was considered: billing is per token so it saves little, and it delays every message in the batch. The model is called only when the regex fails.
+- **LangChain.js for the model call.** `ChatOpenAI` from `@langchain/openai` pointed at OpenRouter's OpenAI-compatible base URL, with `withStructuredOutput` against a Zod schema shared with the regex parser. The same chain handles text and images. Check that OpenRouter's base URL and structured output work with the installed versions before building on it; if they do not, call OpenRouter directly and drop LangChain.
+- **The model key lives in server env** (`OPENROUTER_API_KEY`), not in a table. The model ID and the on/off switch live in `workspace_settings`. Vault is unnecessary for a local project.
+- **Accounting export is a webhook we call.** The accounting system has no integration we can use, so it registers a URL and we POST verified payments to it. Admin-only, so the admin has the final say on what leaves the system.
+- **Statement import can confirm unverified payments.** A code found on the bank statement is stronger evidence than a reviewer reading a forwarded SMS. Unverified payments whose code is on the statement are listed separately in the preview, and applying the run moves them to `reconciled` with an audit row naming the admin.
+- **Outbound messages are simulated without a Meta token.** With no `WHATSAPP_ACCESS_TOKEN`, a send is logged with status `simulated` and shown in the app, so the dispute flow can be demonstrated locally.
+- **One office per deployment.** No `workspace_id`; `workspace_settings` is a single row.
 - **Reject key is N / Delete.** The brief said "plus and nani keys", which could not be pinned to specific keys.
-- **Impersonation is dev-only and unaudited.** Fine for recorded demos. If this is ever deployed, either remove it or add an audit row per switch and an admin-only server check on the way back.
-- **Balance is computed here** (option A below): `monthly_rent × rent periods since rent_start_date − verified payments`. It ignores deposits, arrears from before the start date and penalties.
-- **No model fallback yet.** Messages the regex cannot read are marked `failed` for a person. Add the model step (Phase 4 key and settings) before the OCR step.
+- **Impersonation is dev-only and unaudited.** Fine for local demos. Anyone deploying this must remove it or audit every switch.
+- **Balance is computed here**: `monthly_rent × rent periods since rent_start_date − verified payments`. It ignores deposits, arrears from before the start date and penalties.
 
-## Next
+## Schedule
 
-### Phase 2: Month-end reconciliation → disputed
+Three days. Each day ends with the app running and the Demo tools walkthrough still working. Day 3 ends with docs that describe only what exists.
 
-- [ ] Admin uploads the bank statement (CSV/XLSX) for a month on a `/reconciliation` page. Store the file in Storage and a `reconciliation_runs` row: `id`, `period`, `file_path`, `run_by`, `run_at`, `matched_count`, `disputed_count`.
-- [ ] For each verified payment in that rent period, search **every cell** of the statement for its `transaction_reference` (kept from the old plan: banks put the M-Pesa code in different columns).
-  - Found → `reconciled`.
-  - Not found → `disputed`, with the run id recorded on the payment so the Overview card can say "from the statement imported on 3 Jan".
-- [ ] Status changes go through `review_payment` (or a sibling RPC that writes `payment_reviews` the same way), so disputes have an audit row.
-- [ ] Reconciliation never touches unverified or rejected payments, and never moves a payment back from `disputed` by itself. Resolving a dispute is a reviewer action.
-- [ ] Preview screen before applying: "41 matched, 3 will be marked disputed", with the list.
-- [ ] Optional dispute message to the tenant (Phase 3 switch). Wording kept from the old plan:
+### Day 1 (2026-12-17): model extraction
 
-  > We received a payment message from you with code `<CODE>`, but we could not find that code on this month's bank statement. Kindly contact us, come to the office to confirm this, or check your records and send a corrected message.
+- [ ] Migration: `workspace_settings` (single row: `model_extraction_enabled`, `model_id`, `accounting_webhook_url`, `dispute_template`), admin-only RLS, and `model_runs` (inbound message, model, input and output tokens, cost from OpenRouter's usage field, latency, result or error). Add `model_runs` to the realtime publication and `affectedKeys`.
+- [ ] `lib/capture/model.ts`: the LangChain chain described in Decisions. The prompt asks for code, amount, account, date and time, and whether the text is an M-Pesa confirmation at all. Output is validated with the shared Zod schema; invalid output is a `failed` message with the reason.
+- [ ] In `lib/capture/process.ts`: when the regex fails on text, or the message is an image, and the setting is on and the key is set, call the model. Store the fields in `extracted` with `extraction_method = 'model'` and always create the payment as `needs_review`. Unknown sender handling is unchanged.
+- [ ] Images: for Demo tools, store a few synthetic SMS screenshots in Storage and point simulated image messages at them. With a live Meta token, download the media through the Graph API first.
+- [ ] Settings → **Model extraction** (admin): switch, model picker from `GET https://openrouter.ai/api/v1/models` filtered to models that accept images and structured output, sorted by price, a note to set a spending limit on the key, and this month's spend from `model_runs`. If `OPENROUTER_API_KEY` is missing, the switch is disabled and says so.
+- [ ] Review dialog and payment details show "Read by model (model name)" next to the fields, so reviewers know to check them closely.
+- [ ] Demo tools: the "messy" run includes Buy Goods texts and screenshots, which now land in review instead of `failed`.
 
-### Phase 3: Outbound tenant messages (paid, opt-in)
+### Day 2 (2026-12-18): month-end reconciliation and dispute messages
 
-Settings gets a **Messaging** section, admin-only:
+- [ ] Migration: `reconciliation_runs` (`period`, `file_path`, `run_by`, `run_at`, `matched_count`, `disputed_count`, `unclaimed_count`), `payments.reconciliation_run_id`, a `reconcile_payments` RPC that sets statuses and writes `payment_reviews` rows (`decision` gains `reconciled`) in one transaction.
+- [ ] `/reconciliation` (admin): upload the statement as CSV or XLSX for a month. The file goes to Storage. Parse in a route handler; search **every cell** for each payment's `transaction_reference`, because banks put the M-Pesa code in different columns.
+- [ ] Preview before applying: verified and found → `reconciled`; unverified and found → `reconciled` (listed separately); verified and not found → `disputed`; codes on the statement that match no payment → "on the statement, not claimed", shown for follow-up but not stored as payments.
+- [ ] Reconciliation never touches rejected payments and never moves a payment out of `disputed`. Resolving a dispute is a reviewer action.
+- [ ] Demo tools: **Download a sample statement** for the current month, built from verified payments with a few codes left out and a few extra lines added, so the preview has all four groups.
+- [ ] Migration: `messages_outbound` (tenant, payment, template, rendered body, provider message id, status `simulated | sent | failed`, cost, sent_by, sent_at). Staff read, server writes.
+- [ ] Dispute messages: from the disputed list, select payments, edit the template in place with variables `{tenant_name}`, `{code}`, `{amount}`, `{payment_date}`, `{period}`, preview the rendered message per tenant, then send. The default template is kept from the old plan:
 
-- [ ] **Payment received reply.** Switch, price per message, and an estimate line: `active tenants × payments per tenant per month × price`, e.g. "≈ KES 1,200/month for 400 tenants paying once". Uses the real active-tenant count from `tenants`.
-- [ ] **Dispute notice.** Same pattern; sent only when a reviewer confirms the dispute, not automatically on import.
-- [ ] Storage: `workspace_settings` row (feature flags, price per message, model choice). Secrets (WhatsApp token, OpenRouter key) go in Supabase Vault or server env, never in a table the browser can read.
-- [ ] Every send is logged in a `messages_outbound` table (tenant, template, payment, provider message id, cost, status) so the operator can see what they are being billed for.
-- [ ] Verify Meta's current WhatsApp pricing before building the estimate. As of mid-2025 Meta charged per template message, and replies sent within 24 hours of the tenant's own message (the customer service window) may be free. A thank-you sent right after the tenant forwards their M-Pesa message falls in that window. If that still holds, the cost we pass on is mostly our own margin, and the estimate copy should say so.
+  > We received a payment message from you with code `{code}`, but we could not find that code on this month's bank statement. Kindly contact us, come to the office to confirm this, or check your records and send a corrected message.
 
-### Phase 4: WhatsApp balance assistant and model fallback (paid, opt-in)
+- [ ] Outbound client in `lib/whatsapp/send.ts`: simulated without `WHATSAPP_ACCESS_TOKEN`; with it, a Graph API text message. Business-initiated messages outside the 24-hour window need a Meta-approved template; that mapping is a live-setup task and is noted in the app README, not built.
+- [ ] The tenant's payment page and the payment details show messages sent about that payment.
 
-- [ ] Settings: **Assistant** switch. Turning it on reveals (progressive disclosure):
-  - OpenRouter API key field (write-only; show last 4 chars after saving).
-  - A note to set a spending limit on the key in OpenRouter (e.g. $5) so a runaway loop stops itself.
-  - Model picker filled from OpenRouter's model list (`GET /api/v1/models`) filtered to models that support tool calling, sorted by price. Do not hard-code a model ID; the "DeepSeek Flash" name from the brief needs checking against the live list when this is built.
-- [ ] Model fallback for capture: when the regex fails on M-Pesa-looking text, ask the model for the same fields, store them in `extracted` with `extraction_method = 'model'`, and always create the payment as `needs_review`.
-- [ ] Tools are plain functions in the webhook handler, not a separate MCP server. Only our own agent calls them, so MCP would add a network hop and an auth surface without a benefit. Revisit if a second consumer appears.
-  - `get_my_balance()` (uses `lib/tenant-balance.ts`), `get_my_recent_payments(limit ≤ 5)`, `get_payment_status(code)`.
-  - **No tool takes a tenant or phone argument.** The handler resolves the tenant from the signature-verified sender phone, checks `whatsapp_balance_opt_in` and `phone_verified_at`, and binds `tenant_id` into the tool closures before the model runs. `get_payment_status(code)` only searches that tenant's payments.
-  - Alternate phones (a relative who pays) must not unlock the balance. Only `phone_e164` after verification does.
-  - Limits per tenant: messages per hour, tool calls per turn, max output tokens. Over the limit → fixed "try again later" reply, no model call.
-- [ ] Interactive messages: WhatsApp's native reply buttons and list messages cover the useful cases without extra libraries:
-  - "Is this for December or January rent?" when `rent_period` is ambiguous.
-  - "Reply YES to get balance updates on this number" for opt-in.
-  - Quick replies: "My balance", "Last payment".
-  - Vercel's Chat SDK is worth it only if we add a second channel (Slack/Teams for staff alerts); check that it has a WhatsApp adapter before choosing it.
+### Day 3 (2026-12-19): accounting export, docs, recording prep
 
-### Phase 5: Tenant self-service (rest)
+- [ ] Migration: `accounting_exports` (`sent_by`, `sent_at`, `payment_count`, `total_amount`, `response_status`, `response_body`), `payments.accounting_export_id`.
+- [ ] `/export` (admin): verified payments not yet exported, all selected by default, with totals. **Send N payments to accounting** POSTs one JSON batch to `workspace_settings.accounting_webhook_url`, signed with HMAC-SHA256 in an `X-Signature-256` header (`ACCOUNTING_WEBHOOK_SECRET`) and carrying an idempotency key per payment. A non-2xx response leaves the payments unexported and shows the error.
+- [ ] Dev-only receiver `/api/dev/accounting-sink` that checks the signature and stores what it received, plus a panel in Demo tools showing the last batches, so the export is visible without a real accounting system.
+- [ ] Overview: cards or links for "ready to export" and "disputed, not yet messaged".
+- [ ] Docs: README stack and flow lose the "(planned)" labels for what was built; `apps/web/README.md` gains the new env vars (`OPENROUTER_API_KEY`, `WHATSAPP_ACCESS_TOKEN`, `ACCOUNTING_WEBHOOK_SECRET`) and pages.
+- [ ] Walkthrough for the recording: messy run → model-read screenshot in review → verify → export → statement import → dispute message → tenant sees it.
+- [ ] `pnpm run check-types`, `vp check`, `pnpm test`, `pnpm build`.
 
-- [ ] Invite flow: staff send a tenant a sign-in link; the server creates the auth user with `app_metadata.role = 'tenant'` and sets `tenants.auth_user_id`. Today only the seed links one.
-- [ ] Verify the WhatsApp number with a one-time code sent over WhatsApp; only then can they enable "send my balance to this number". Prevents someone with a borrowed phone reading another tenant's balance.
-- [ ] Opt-out at any time by toggling it off or replying STOP.
+### Deferred
+
+Not in the three days. Kept because each is a real next step, not because it is promised.
+
+- **WhatsApp balance assistant.** Tools `get_my_balance()`, `get_my_recent_payments(limit ≤ 5)`, `get_payment_status(code)` as plain functions with the tenant bound from the verified sender phone before the model runs; no tool takes a tenant or phone argument. Alternate phones do not unlock the balance. Per-tenant rate limits. Needs the number verification below.
+- **Tenant invite and number verification.** Staff send a sign-in link; the server creates the auth user with `app_metadata.role = 'tenant'`. A one-time code over WhatsApp verifies the number before balance replies are allowed. STOP opts out.
+- **Interactive replies.** WhatsApp reply buttons for "December or January rent?" and balance opt-in.
+- **"Payment received" reply** with a monthly cost estimate (`active tenants × payments per month × price`). Check Meta's current pricing first; replies inside the 24-hour customer service window may be free.
+- **Automatic retry of stuck messages** on a schedule (`pg_cron` calling a route, or a Supabase scheduled function).
 
 ## Edge cases to handle
 
-Found while building Phase 1. None are handled yet unless marked.
+Found while building Phase 1. None are handled yet unless marked. Items picked up in the schedule say so.
 
 - **The Cloud API has no message history.** We only ever see messages Meta delivers to the webhook; we cannot list past chats. Recovery is manual capture from the phone. Whether the same number can also stay open in the WhatsApp Business app needs Meta's "coexistence" onboarding; confirm it is available for the client's number before promising "scroll through the app".
-- **Screenshots instead of text.** Many tenants send an image of the SMS. These are `failed` today. They need OCR or a vision model, and the media must be downloaded with the WhatsApp token within Meta's retention window.
-- **Other M-Pesa formats.** Only paybill ("sent to X for account Y") parses. Buy Goods ("paid to"), Send Money and bank-app confirmations are marked `failed`. Add a parser per format with fixtures from real (redacted) messages.
+- **Screenshots instead of text.** Many tenants send an image of the SMS. These are `failed` today. Day 1 sends them to a vision model; with a live Meta number the media must be downloaded with the WhatsApp token within Meta's retention window.
+- **Other M-Pesa formats.** Only paybill ("sent to X for account Y") parses with the regex. Buy Goods ("paid to"), Send Money and bank-app confirmations are marked `failed` today; from Day 1 the model reads them and they go to review.
 - **Someone else pays.** A relative's number is attached with "remember this number" (done). A number shared by two tenants (a couple in different units) cannot be resolved by phone; the reviewer must pick each time.
 - **Tenant changes number.** Edit the tenant's phone, or the new number becomes a placeholder and staff attach it with "remember".
 - **Paying early or late.** `rent_period` defaults to the month the message arrived. A payment on 30 December for January needs a reviewer amend (done) or the reply-button question in Phase 4.
@@ -159,12 +166,11 @@ Found while building Phase 1. None are handled yet unless marked.
 - **Deleted payments** leave their `inbound_messages` row pointing at nothing (`payment_id` set null). Retrying such a row recreates the payment, which is the intended way to undo a wrong delete.
 - **Placeholder cleanup.** Placeholders are deleted when attached with "remember". Rejected payments from unknown numbers leave placeholders behind; list them on `/tenants` (already counted as "unidentified") with a bulk delete.
 
-## Open questions for the product owner
+## Open questions
 
-1. **Where does "balance" come from?** (Option A is built for now; see Decisions.) Option A: `tenants.monthly_rent` minus verified payments for the period, computed here. Option B: the external accounting system owns it and we fetch it. A is quick; B is correct if arrears, deposits and penalties exist.
-2. **Bank statement format.** A sample export (with fake values) from the bank you reconcile against, so the importer can be tested against real column layouts.
-3. **Who sets the price per message**, you (as the platform) or the client? That decides whether it is an admin field or a platform constant.
-4. **One landlord/agency per deployment, or many on one deployment?** Many means every table above needs a `workspace_id` and RLS keyed on it from the start.
+1. **Where does "balance" come from?** Computed here for now (see Decisions). If the accounting system owns arrears, deposits and penalties, the balance should come from it instead.
+2. **Should disputes reach the accounting system?** A payment exported on the 5th and disputed at month end is already in the books. Options: export a reversal, or leave correcting it to the accountant with the dispute list.
+3. **Who reviews model-read payments?** Today any staff member can accept them. An admin-only rule for model reads would be one check in `review_payment`.
 
 ## Reference: M-Pesa confirmation sample (synthetic)
 
@@ -177,8 +183,3 @@ TST1234567 Confirmed. Ksh500.00 sent to FAKE BANK for account 1234567890 on 8/12
 ```
 
 Never fetch, render as a link, or trust the URL in the message. The date is `D/M/YY`.
-
-## Docs drift to fix
-
-- `docs/architecture-decisions.md` ADR-0002 still targets Cloudflare Workers AI; the direction is now OpenRouter. Update or mark superseded when Phase 4 starts.
-- README progress checklist still lists Cloudflare items.
