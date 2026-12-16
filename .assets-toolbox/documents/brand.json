@@ -273,7 +273,75 @@
     },
     "ogAssetId": "a_c8833b67450e6b04",
     "sourceAssetId": "a_05cc7f95f2f6c774",
+    "generated": [
+      {
+        "name": "apple-touch-icon.png",
+        "assetId": "a_1d64bc74990fdac4",
+        "group": "icons",
+        "bytes": 6178,
+        "path": "assets/brand-assets/apple-touch-icon.png",
+        "generatedAt": "2026-12-12T07:24:47.101Z"
+      },
+      {
+        "name": "favicon-32x32.png",
+        "assetId": "a_767fb92fc1144303",
+        "group": "icons",
+        "bytes": 1281,
+        "path": "assets/brand-assets/favicon-32x32.png",
+        "generatedAt": "2026-12-12T07:24:47.101Z"
+      },
+      {
+        "name": "favicon-96x96.png",
+        "assetId": "a_55d184751fb99b2b",
+        "group": "icons",
+        "bytes": 3590,
+        "path": "assets/brand-assets/favicon-96x96.png",
+        "generatedAt": "2026-12-12T07:24:47.101Z"
+      },
+      {
+        "name": "favicon.ico",
+        "assetId": "a_f90d31e44f1397ac",
+        "group": "icons",
+        "bytes": 15086,
+        "path": "assets/brand-assets/favicon.ico",
+        "generatedAt": "2026-12-12T07:24:47.101Z"
+      },
+      {
+        "name": "web-app-manifest-192x192.png",
+        "assetId": "a_8725d04276fd04e0",
+        "group": "icons",
+        "bytes": 6598,
+        "path": "assets/brand-assets/web-app-manifest-192x192.png",
+        "generatedAt": "2026-12-12T07:24:47.101Z"
+      },
+      {
+        "name": "web-app-manifest-512x512.png",
+        "assetId": "a_ec71708ceb419d68",
+        "group": "icons",
+        "bytes": 22733,
+        "path": "assets/brand-assets/web-app-manifest-512x512.png",
+        "generatedAt": "2026-12-12T07:24:47.101Z"
+      },
+      {
+        "name": "og.png",
+        "assetId": "a_11d7462765c388d8",
+        "group": "og",
+        "bytes": 87461,
+        "path": "assets/brand-assets/og.png",
+        "width": 1200,
+        "height": 630,
+        "generatedAt": "2026-12-12T07:24:47.101Z"
+      },
+      {
+        "name": "site.webmanifest",
+        "assetId": "a_0a007461f5f89093",
+        "group": "manifest",
+        "bytes": 476,
+        "path": "assets/brand-assets/site.webmanifest",
+        "generatedAt": "2026-12-12T07:24:47.101Z"
+      }
+    ],
     "initialized": true
   },
-  "updatedAt": "2026-12-11T18:35:43.386Z"
+  "updatedAt": "2026-12-12T07:38:25.835Z"
 }

@@ -41,7 +41,7 @@
       "createdAt": "2026-12-11T18:33:55.136Z"
     },
     {
-      "id": "a_801cd6a5fc232efd",
+      "id": "a_767fb92fc1144303",
       "projectId": "p_d62a981a2aec",
       "name": "favicon-32x32.png",
       "mime": "image/png",
@@ -52,10 +52,10 @@
       "origin": { "tool": "brand" },
       "tags": [],
       "refs": [],
-      "createdAt": "2026-12-11T18:36:03.561Z"
+      "createdAt": "2026-12-12T07:24:47.110Z"
     },
     {
-      "id": "a_6b1534475b2f4e63",
+      "id": "a_55d184751fb99b2b",
       "projectId": "p_d62a981a2aec",
       "name": "favicon-96x96.png",
       "mime": "image/png",
@@ -66,10 +66,10 @@
       "origin": { "tool": "brand" },
       "tags": [],
       "refs": [],
-      "createdAt": "2026-12-11T18:36:04.495Z"
+      "createdAt": "2026-12-12T07:24:47.121Z"
     },
     {
-      "id": "a_1050421b2f47a4be",
+      "id": "a_1d64bc74990fdac4",
       "projectId": "p_d62a981a2aec",
       "name": "apple-touch-icon.png",
       "mime": "image/png",
@@ -80,10 +80,10 @@
       "origin": { "tool": "brand" },
       "tags": [],
       "refs": [],
-      "createdAt": "2026-12-11T18:36:06.425Z"
+      "createdAt": "2026-12-12T07:24:47.131Z"
     },
     {
-      "id": "a_971120c04bea4202",
+      "id": "a_8725d04276fd04e0",
       "projectId": "p_d62a981a2aec",
       "name": "web-app-manifest-192x192.png",
       "mime": "image/png",
@@ -94,10 +94,10 @@
       "origin": { "tool": "brand" },
       "tags": [],
       "refs": [],
-      "createdAt": "2026-12-11T18:36:07.634Z"
+      "createdAt": "2026-12-12T07:24:47.141Z"
     },
     {
-      "id": "a_e60c3cc894b3427e",
+      "id": "a_ec71708ceb419d68",
       "projectId": "p_d62a981a2aec",
       "name": "web-app-manifest-512x512.png",
       "mime": "image/png",
@@ -108,13 +108,13 @@
       "origin": { "tool": "brand" },
       "tags": [],
       "refs": [],
-      "createdAt": "2026-12-11T18:36:08.521Z"
+      "createdAt": "2026-12-12T07:24:47.153Z"
     },
     {
-      "id": "a_f3b1de4bf6f0a1bc",
+      "id": "a_f90d31e44f1397ac",
       "projectId": "p_d62a981a2aec",
       "name": "favicon.ico",
-      "mime": "image/vnd.microsoft.icon",
+      "mime": "image/x-icon",
       "bytes": 15086,
       "hash": "1fb33451c834d447400819808497a0faedf3829c7915269a4001c0fddbfd919c",
       "path": "assets/brand-assets/favicon.ico",
@@ -122,10 +122,10 @@
       "origin": { "tool": "brand" },
       "tags": [],
       "refs": [],
-      "createdAt": "2026-12-11T18:36:09.525Z"
+      "createdAt": "2026-12-12T07:24:47.163Z"
     },
     {
-      "id": "a_889ad7ffc6624bd1",
+      "id": "a_11d7462765c388d8",
       "projectId": "p_d62a981a2aec",
       "name": "og.png",
       "mime": "image/png",
@@ -136,13 +136,13 @@
       "origin": { "tool": "brand" },
       "tags": [],
       "refs": [],
-      "createdAt": "2026-12-11T18:36:10.455Z"
+      "createdAt": "2026-12-12T07:24:47.177Z"
     },
     {
-      "id": "a_e596d861d0ea9660",
+      "id": "a_0a007461f5f89093",
       "projectId": "p_d62a981a2aec",
       "name": "site.webmanifest",
-      "mime": "application/octet-stream",
+      "mime": "application/manifest+json",
       "bytes": 476,
       "hash": "bb370000b92981cd927d76da895326eb1b50cb94d47c4249c91d4b52688f8c21",
       "path": "assets/brand-assets/site.webmanifest",
@@ -150,7 +150,7 @@
       "origin": { "tool": "brand" },
       "tags": [],
       "refs": [],
-      "createdAt": "2026-12-11T18:36:11.551Z"
+      "createdAt": "2026-12-12T07:24:47.187Z"
     }
   ],
   "links": []
