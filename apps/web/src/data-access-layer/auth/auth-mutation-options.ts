@@ -1,17 +1,15 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import type { Session } from "@supabase/supabase-js";
 
+import {
+  createAccount,
+  type CreateAccountInput,
+} from "@/src/data-access-layer/auth/create-account-action";
 import { queryKeys } from "@/src/data-access-layer/query-keys";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 
 export type OAuthProvider = "google" | "github";
 export type SignInInput = { email: string; password: string };
-export type CreateAccountInput = {
-  email: string;
-  password: string;
-  full_name: string;
-};
-export type CreateAccountResult = { user: { id: string; email: string } };
 
 export const sessionQueryOptions = queryOptions({
   queryKey: queryKeys.session,
@@ -50,19 +48,10 @@ export const signInWithOAuthMutationOptions = mutationOptions({
 
 export const createAccountMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.session, "create-account"],
-  mutationFn: async (input: CreateAccountInput): Promise<CreateAccountResult> => {
-    const response = await fetch("/api/signup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
-
-    const result = (await response.json()) as {
-      error?: string;
-      user?: CreateAccountResult["user"];
-    };
-    if (!response.ok || !result.user) throw new Error(result.error ?? "Unable to create account.");
-    return { user: result.user };
+  mutationFn: async (input: CreateAccountInput) => {
+    const result = await createAccount(input);
+    if (!result.ok) throw new Error(result.error);
+    return result.user;
   },
 });
 

@@ -30,7 +30,7 @@ Each rule below comes from a mistake that was made in this repo and later fixed.
 - **Do not scope theme CSS variables to a wrapper class** like `.app-shell`. Dialogs, sheets and menus render in portals outside the wrapper and lose the theme. Variables live on `:root` and `.dark` in `app/globals.css`.
 - **Do not mount `AppShell` inside a page.** It mounts once in `app/(app)/layout.tsx`. Mounting it per page re-ran the session check and flashed a loading screen on every navigation.
 - **Do not render a storage path as `<img>` without checking the extension.** Payment proofs can be PDFs. Use `components/payment-media.tsx`.
-- **Do not make self-signups active.** `/api/signup` creates inactive profiles. An admin turns them on in Staff. Active self-signups could read every payment.
+- **Do not make self-signups active.** The `createAccount` server action (`src/data-access-layer/auth/create-account-action.ts`) creates inactive profiles. An admin turns them on in Staff. Active self-signups could read every payment.
 - **Do not answer a Meta webhook with 200 before the message is stored.** Store first (dedupe on the WhatsApp message id), return 500 if storage fails so Meta redelivers, and parse in `after()`. Failures are rows with `processing_status = 'failed'`, not log lines.
 - **Do not save a sender's number as an alternate phone if it belongs to another named tenant.** That makes their next message match two people. `attach_payment_tenant` enforces this. Keep the UI consistent with it.
 - **Do not let tenant-role users reach staff data.** `private.has_app_access()` means staff (admin or employee). Tenants read only their own rows through `private.current_tenant_id()`. Any new table needs both policies.
