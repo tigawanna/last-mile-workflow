@@ -6,7 +6,22 @@ import { useState } from "react";
 
 import { paymentMediaUrlQueryOptions } from "@/src/data-access-layer/payments/payments-query-options";
 
-export function PaymentMedia({ path, label }: { path: string | null; label: string }) {
+const boxClass = {
+  thumbnail: "size-14",
+  preview: "h-96 w-full",
+} as const;
+
+export function PaymentMedia({
+  path,
+  label,
+  size = "thumbnail",
+}: {
+  path: string | null;
+  label: string;
+  /** thumbnail: a 56px square for lists. preview: the whole image, for reading it. */
+  size?: keyof typeof boxClass;
+}) {
+  const box = boxClass[size];
   const source = path?.trim() || null;
   const directSource = source ? isDirectMediaSource(source) : false;
   const storagePath = source && !directSource ? source : null;
@@ -17,7 +32,7 @@ export function PaymentMedia({ path, label }: { path: string | null; label: stri
   if (!source) {
     return (
       <div
-        className="flex size-14 items-center justify-center rounded-lg border border-dashed bg-muted/30 text-muted-foreground"
+        className={`flex ${box} items-center justify-center rounded-lg border border-dashed bg-muted/30 text-muted-foreground`}
         title="No proof attached"
       >
         <ImageIcon className="size-5" aria-hidden />
@@ -29,7 +44,7 @@ export function PaymentMedia({ path, label }: { path: string | null; label: stri
   if (signedUrlQuery.isError || (url !== null && failedUrl === url)) {
     return (
       <div
-        className="flex size-14 items-center justify-center rounded-lg border bg-muted/30 text-muted-foreground"
+        className={`flex ${box} items-center justify-center rounded-lg border bg-muted/30 text-muted-foreground`}
         title={`Proof could not be loaded: ${source}`}
       >
         <ImageOffIcon className="size-5" aria-hidden />
@@ -41,7 +56,7 @@ export function PaymentMedia({ path, label }: { path: string | null; label: stri
   if (!url) {
     return (
       <div
-        className="flex size-14 items-center justify-center rounded-lg border bg-muted/30 text-muted-foreground"
+        className={`flex ${box} items-center justify-center rounded-lg border bg-muted/30 text-muted-foreground`}
         title={source}
       >
         {signedUrlQuery.isPending ? (
@@ -60,14 +75,18 @@ export function PaymentMedia({ path, label }: { path: string | null; label: stri
       href={url}
       target="_blank"
       rel="noreferrer"
-      className="group relative block size-14 overflow-hidden rounded-lg border bg-muted/30"
+      className={`group relative block ${box} overflow-hidden rounded-lg border bg-muted/30`}
       title={source}
     >
       {image ? (
         <img
           src={url}
           alt={`Proof for ${label}`}
-          className="size-full object-cover transition-transform group-hover:scale-105"
+          className={
+            size === "preview"
+              ? "size-full object-contain"
+              : "size-full object-cover transition-transform group-hover:scale-105"
+          }
           loading="lazy"
           onError={() => setFailedUrl(url)}
         />

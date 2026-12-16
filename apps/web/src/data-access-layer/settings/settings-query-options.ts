@@ -1,0 +1,62 @@
+import { mutationOptions, queryOptions } from "@tanstack/react-query";
+
+import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { getJson } from "@/src/data-access-layer/api";
+import { queryKeys } from "@/src/data-access-layer/query-keys";
+
+export type ExtractionModel = {
+  id: string;
+  name: string;
+  promptPerMillion: number;
+  completionPerMillion: number;
+};
+
+export type ExtractionModelCatalog = {
+  keyConfigured: boolean;
+  models: ExtractionModel[];
+  catalogError: string | null;
+};
+
+export type ModelUsage = { since: string; runs: number; failed: number; costUsd: number };
+
+export const workspaceSettingsQueryOptions = queryOptions({
+  queryKey: queryKeys.workspaceSettings,
+  queryFn: async () => {
+    const { data, error } = await getSupabaseBrowserClient()
+      .from("workspace_settings")
+      .select("id, model_extraction_enabled, model_id, updated_at")
+      .single();
+    if (error) throw new Error(error.message);
+    return data;
+  },
+});
+
+export const extractionModelsQueryOptions = queryOptions({
+  queryKey: queryKeys.extractionModels,
+  queryFn: () => getJson<ExtractionModelCatalog>("/api/settings/models"),
+  // OpenRouter's list changes rarely; the server caches it for an hour too.
+  staleTime: 10 * 60 * 1000,
+});
+
+export const modelUsageQueryOptions = queryOptions({
+  queryKey: queryKeys.modelUsage,
+  queryFn: () => getJson<ModelUsage>("/api/model-runs/summary"),
+});
+
+export type ModelSettingsInput = {
+  id: string;
+  userId: string;
+  enabled: boolean;
+  modelId: string | null;
+};
+
+export const updateModelSettingsMutationOptions = mutationOptions({
+  mutationKey: [...queryKeys.workspaceSettings, "update"],
+  mutationFn: async ({ id, userId, enabled, modelId }: ModelSettingsInput) => {
+    const { error } = await getSupabaseBrowserClient()
+      .from("workspace_settings")
+      .update({ model_extraction_enabled: enabled, model_id: modelId, updated_by: userId })
+      .eq("id", id);
+    if (error) throw new Error(error.message);
+  },
+});

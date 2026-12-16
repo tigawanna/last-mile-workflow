@@ -11,9 +11,11 @@ import {
   RotateCcwIcon,
   UserRoundSearchIcon,
   XIcon,
+  SparklesIcon,
 } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 
+import { PaymentMedia } from "@/components/payment-media";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
 import { TenantAttachSheet } from "@/components/review/tenant-attach-sheet";
 import { tenantLabel } from "@/components/tenant-search-list";
@@ -238,21 +240,14 @@ export function ReviewDialog({
               <section className="flex flex-col gap-3 border-b p-4 md:border-r md:border-b-0">
                 <h3 className="text-sm font-medium">What the tenant sent</h3>
                 <SenderLine item={item} />
-                {item.inbound_message?.body ? (
-                  <pre className="rounded-lg border bg-muted/40 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words">
-                    {item.inbound_message.body}
-                  </pre>
-                ) : (
-                  <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
-                    {item.inbound_message
-                      ? `A ${item.inbound_message.message_type} with no text.`
-                      : "Recorded by hand. There is no source message."}
-                  </p>
-                )}
+                <SourceMessage item={item} />
               </section>
 
               <section className="flex flex-col gap-4 p-4">
-                <h3 className="text-sm font-medium">What we captured</h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-medium">What we captured</h3>
+                  <ModelReadBadge payment={item} />
+                </div>
                 <TenantRow item={item} onIdentify={() => setAttachOpen(true)} />
                 <div className="grid gap-3 sm:grid-cols-2">
                   {(Object.keys(fieldLabels) as AmendableField[]).map((field) => (
@@ -344,6 +339,48 @@ export function ReviewDialog({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The tenant's message: the screenshot if there is one, the text if there is any. */
+function SourceMessage({ item }: { item: ReviewItem }) {
+  const message = item.inbound_message;
+  const media = item.original_media_path ? (
+    <PaymentMedia path={item.original_media_path} label={item.tenant_name} size="preview" />
+  ) : null;
+  if (message?.body) {
+    return (
+      <>
+        {media}
+        <pre className="rounded-lg border bg-muted/40 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words">
+          {message.body}
+        </pre>
+      </>
+    );
+  }
+  if (media) return media;
+  return (
+    <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+      {message
+        ? `A ${message.message_type} with no text.`
+        : "Recorded by hand. There is no source message."}
+    </p>
+  );
+}
+
+/** Fields a model read deserve a closer look than the regex's, so say which model. */
+function ModelReadBadge({ payment }: { payment: ReviewItem }) {
+  if (payment.extraction_method !== "model") return null;
+  const extracted = payment.extracted;
+  const model =
+    extracted && typeof extracted === "object" && !Array.isArray(extracted)
+      ? extracted.model
+      : null;
+  return (
+    <Badge variant="warning-light" title="Check every field against the message">
+      <SparklesIcon aria-hidden />
+      Read by model{typeof model === "string" ? ` · ${model}` : ""}
+    </Badge>
   );
 }
 

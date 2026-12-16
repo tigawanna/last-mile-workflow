@@ -62,7 +62,8 @@ export function ParsedFields({ body }: { body: string | null }) {
   if (!parsed) {
     return (
       <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
-        The paybill parser cannot read this message. A person has to capture it.
+        The paybill pattern cannot read this message. With model reading on in Settings, a model
+        reads it instead; otherwise a person captures it.
       </p>
     );
   }

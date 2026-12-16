@@ -4,6 +4,7 @@ import { CircleAlertIcon, PencilLineIcon, ReceiptTextIcon, RotateCwIcon } from "
 import { useState } from "react";
 
 import { ManualPaymentForm } from "@/components/manual-payment-form";
+import { PaymentMedia } from "@/components/payment-media";
 
 import {
   MessageText,
@@ -97,6 +98,9 @@ function MessageBody({
         </DialogDescription>
       </DialogHeader>
       <div className="flex max-h-[65vh] flex-col gap-4 overflow-y-auto p-4 *:shrink-0">
+        {message.media_path ? (
+          <PaymentMedia path={message.media_path} label={message.from_phone} size="preview" />
+        ) : null}
         <MessageText message={message} />
         {/* The original message stays above the form so values can be read and copied. The
             form takes the place of the parser's (failed) reading. */}

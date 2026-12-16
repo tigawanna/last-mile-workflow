@@ -21,7 +21,7 @@ Meta webhook → /api/whatsapp/webhook
         ▼
 Capture
         │  sender matched to a tenant by phone; regex reads code, amount, account, date
-        │  model via OpenRouter when the regex cannot (planned)
+        │  an OpenRouter model reads screenshots and other formats when the regex cannot
         ▼
 Review queue
         │  staff accept, amend or reject each payment; every decision is audited
@@ -40,7 +40,7 @@ Dispute message to the tenant (planned)
 - **Next.js** (App Router) with TypeScript: staff dashboard, tenant portal and the WhatsApp webhook in one app.
 - **Supabase**: Postgres, Auth, Storage, Realtime and Row Level Security. Every status change goes through a database function that writes the review history.
 - **WhatsApp Cloud API** (Meta): inbound webhook with `X-Hub-Signature-256` verification; outbound messages are planned.
-- **OpenRouter** (planned): model extraction for messages the regex cannot read, including screenshots of the SMS.
+- **OpenRouter** through **LangChain.js**: a model reads messages the regex cannot, including screenshots of the SMS, into a Zod schema. Off until an admin turns it on; every call and its cost is logged.
 - **TanStack Query and TanStack Form** with **Zod**, **nuqs** for URL state, stock **shadcn/ui** components.
 - **Turborepo** and **pnpm**; **Vite+** (`vp`) for lint, format and tests.
 

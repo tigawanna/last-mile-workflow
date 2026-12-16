@@ -16,14 +16,17 @@ pnpm --filter web dev
 
 Copy `.env.example` to `.env` and fill it from `pnpm supabase status` (run in `apps/web`):
 
-| Variable                               | Where it comes from                                                               |
-| -------------------------------------- | --------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`             | `API_URL`                                                                         |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `PUBLISHABLE_KEY`                                                                 |
-| `SUPABASE_SECRET_KEY`                  | `SECRET_KEY`. Server only; never give it a `NEXT_PUBLIC_` prefix.                 |
-| `WHATSAPP_VERIFY_TOKEN`                | Any random string; paste the same value into Meta's webhook "Verify token" field. |
-| `WHATSAPP_APP_SECRET`                  | Meta App Dashboard → App settings → Basic. Used to check `X-Hub-Signature-256`.   |
-| `WHATSAPP_PHONE_NUMBER_ID`             | Optional. Only accept messages sent to this business number.                      |
+| Variable                               | Where it comes from                                                                |
+| -------------------------------------- | ---------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | `API_URL`                                                                          |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `PUBLISHABLE_KEY`                                                                  |
+| `SUPABASE_SECRET_KEY`                  | `SECRET_KEY`. Server only; never give it a `NEXT_PUBLIC_` prefix.                  |
+| `WHATSAPP_VERIFY_TOKEN`                | Any random string; paste the same value into Meta's webhook "Verify token" field.  |
+| `WHATSAPP_APP_SECRET`                  | Meta App Dashboard → App settings → Basic. Used to check `X-Hub-Signature-256`.    |
+| `WHATSAPP_PHONE_NUMBER_ID`             | Optional. Only accept messages sent to this business number.                       |
+| `WHATSAPP_ACCESS_TOKEN`                | Optional. Downloads images from a live WhatsApp number. Not needed for Demo tools. |
+| `WHATSAPP_GRAPH_API_VERSION`           | Optional. Graph API version for media downloads; defaults to `v23.0`.              |
+| `OPENROUTER_API_KEY`                   | Optional. Turns on model reading in Settings. Set a spending limit on the key.     |
 
 `.env` is gitignored. Do not commit real values.
 
@@ -50,13 +53,19 @@ Self-signups at `/signup` are created inactive; an admin turns them on in Staff.
 | `/tenants`  | Staff    | Tenants, who has paid in full this month, and numbers not yet matched to a tenant         |
 | `/inbox`    | Staff    | The capture log: every WhatsApp message received and what happened to it                  |
 | `/users`    | Admin    | Staff accounts and roles                                                                  |
-| `/settings` | Everyone | Account and theme                                                                         |
+| `/settings` | Everyone | Account and theme. Admins also get model reading: on/off, model, this month's spend       |
 
 Press **Ctrl+Shift+P** (⌘⇧P on a Mac) anywhere for the command palette.
 
 ## WhatsApp webhook
 
 `/api/whatsapp/webhook` answers Meta's `GET` verification and receives messages by `POST`. Each message is checked against the app secret, stored (deduplicated by WhatsApp message id) before the response is sent, then parsed in the background. A storage failure returns 500 so Meta redelivers. Messages that cannot be read are kept with status `failed` and appear on the overview and in the capture log.
+
+## Model reading
+
+The paybill regex reads most messages. When it cannot (a screenshot, a Buy Goods or Send Money text), and an admin has turned on **Settings → Model reading**, the message goes to an OpenRouter model through LangChain (`lib/capture/model-extraction.ts`). The model fills a Zod schema through a tool call; `lib/capture/model-fields.ts` then checks the code, amount and date before anything is saved. Payments it reads always go to review with a "Read by model" badge. Every call is logged in `model_runs` with tokens, latency and cost at the model's listed price.
+
+Screenshots are copied into the `payment-proof` bucket under `inbound/` on first use, so reviewers see the image even after Meta's copy expires. Demo tools draw synthetic SMS screenshots for their image messages.
 
 Check verification locally:
 

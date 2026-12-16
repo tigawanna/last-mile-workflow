@@ -6,9 +6,12 @@ import {
   storeWhatsAppMessages,
   type ProcessingResult,
 } from "@/lib/capture/process";
+import { PROOF_BUCKET, saveMessageMedia } from "@/lib/capture/media";
 import { extractInboundMessages } from "@/lib/capture/whatsapp";
 import { devToolsEnabled } from "@/lib/dev-tools";
 import type { AdminClient } from "@/lib/supabase-admin";
+
+import { renderSmsScreenshot } from "./sms-screenshot";
 
 /**
  * Demo data for recording walkthroughs. Everything created here is findable again by
@@ -209,6 +212,8 @@ export async function simulateIncomingMessage(
   const id = `${SIM_MESSAGE_PREFIX}${now.getTime()}.${digits(6)}`;
   const rent = Number(tenant.monthly_rent);
   let payload: ReturnType<typeof metaPayload>;
+  // For screenshot messages: the SMS drawn into the image, uploaded once the row exists.
+  let screenshot: { text: string; time: string } | null = null;
 
   if (scenario === "duplicate") {
     const { data: earlier } = await admin
@@ -273,14 +278,26 @@ export async function simulateIncomingMessage(
       image: null,
     };
     const text = textByScenario[scenario];
-    payload =
-      text === null
-        ? metaPayload({ ...sender, image: true })
-        : metaPayload({ ...sender, text, forwarded: scenario !== "chatter" });
+    if (text === null) {
+      screenshot = {
+        text:
+          Math.random() < 0.7
+            ? paybillText(mpesaCode(), rent, tenant.unit ?? "RENT", now)
+            : buyGoodsText(mpesaCode(), rent, now),
+        time: mpesaDateTime(now).time,
+      };
+      payload = metaPayload({ ...sender, image: true });
+    } else {
+      payload = metaPayload({ ...sender, text, forwarded: scenario !== "chatter" });
+    }
   }
 
   const { messages } = extractInboundMessages(JSON.parse(JSON.stringify(payload)));
   const [storedId] = await storeWhatsAppMessages(admin, messages);
+  if (storedId && screenshot) {
+    const bytes = await renderSmsScreenshot(screenshot.text, screenshot.time);
+    await saveMessageMedia(admin, storedId, `inbound/${storedId}.png`, bytes, "image/png");
+  }
   const result = storedId ? await processInboundMessage(admin, storedId) : null;
   return { scenario, from: messages[0]?.fromPhone ?? "", result };
 }
@@ -375,10 +392,17 @@ export async function clearSimulatedData(
 ): Promise<{ payments: number; messages: number; tenants: number }> {
   const { data: messages, error: messagesError } = await admin
     .from("inbound_messages")
-    .select("id")
+    .select("id, media_path")
     .like("provider_message_id", `${SIM_MESSAGE_PREFIX}%`);
   if (messagesError) throw new Error(messagesError.message);
   const messageIds = (messages ?? []).map((message) => message.id);
+  const mediaPaths = (messages ?? []).flatMap((message) =>
+    message.media_path ? [message.media_path] : [],
+  );
+  if (mediaPaths.length > 0) {
+    const { error } = await admin.storage.from(PROOF_BUCKET).remove(mediaPaths);
+    if (error) throw new Error(`Could not remove simulated screenshots: ${error.message}`);
+  }
 
   let removedPayments = 0;
   if (messageIds.length > 0) {

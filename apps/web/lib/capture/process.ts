@@ -1,9 +1,17 @@
 import "server-only";
 
 import { ApiError } from "@/lib/api-auth";
-import type { PaymentInsert } from "@/lib/supabase";
+import type { Json } from "@/lib/database.types";
+import type { InboundMessage, PaymentInsert } from "@/lib/supabase";
 import type { AdminClient } from "@/lib/supabase-admin";
 
+import { loadMessageMedia } from "./media";
+import {
+  extractWithModel,
+  loadModelSettings,
+  modelReady,
+  type ModelInput,
+} from "./model-extraction";
 import { looksLikeMpesa, parseMpesaPaybill } from "./mpesa";
 import type { InboundWhatsAppMessage } from "./whatsapp";
 
@@ -148,87 +156,176 @@ export async function processInboundMessage(
   try {
     const tenant = await findOrCreateTenant(admin, message.from_phone, message.from_name);
     const body = message.body?.trim() ?? "";
+    const isImage = message.message_type === "image" && Boolean(message.media_id);
 
-    if (!body) {
-      if (message.media_id) {
-        return await finish("failed", {
+    async function record(candidate: PaymentCandidate): Promise<ProcessingResult> {
+      const outcome = await insertCapturedPayment(admin, message, tenant, candidate);
+      if (outcome.duplicateOf !== undefined) {
+        return finish("duplicate", {
           tenantId: tenant.id,
-          error: `${message.message_type} with no text: open WhatsApp and capture it by hand.`,
+          paymentId: outcome.duplicateOf,
+          error: `M-Pesa code ${candidate.transactionCode} was already captured.`,
         });
       }
-      return await finish("ignored", {
-        tenantId: tenant.id,
-        error: `Unsupported message type: ${message.message_type}`,
-      });
+      return finish("processed", { tenantId: tenant.id, paymentId: outcome.paymentId });
     }
 
-    const parsed = parseMpesaPaybill(body);
-    if (!parsed) {
-      if (looksLikeMpesa(body)) {
-        return await finish("failed", {
-          tenantId: tenant.id,
-          error: "Looks like an M-Pesa message but does not match the paybill format.",
-        });
-      }
-      return await finish("ignored", { tenantId: tenant.id, error: "Not a payment message." });
-    }
-
-    const { data: existing, error: existingError } = await admin
-      .from("payments")
-      .select("id")
-      .ilike("transaction_reference", parsed.transactionCode)
-      .limit(1)
-      .maybeSingle();
-    if (existingError) throw new Error(`Duplicate check failed: ${existingError.message}`);
-    if (existing) {
-      return await finish("duplicate", {
-        tenantId: tenant.id,
-        paymentId: existing.id,
-        error: `M-Pesa code ${parsed.transactionCode} was already captured.`,
-      });
-    }
-
-    const { data: payment, error: insertError } = await admin
-      .from("payments")
-      .insert({
-        tenant_id: tenant.id,
-        tenant_name: tenant.full_name ?? message.from_name ?? message.from_phone,
-        tenant_phone: message.from_phone,
-        property_name: tenant.property_name,
-        unit: tenant.unit,
+    const parsed = body ? parseMpesaPaybill(body) : null;
+    if (parsed) {
+      return await record({
+        transactionCode: parsed.transactionCode,
         amount: parsed.amount,
-        currency: "KES",
-        payment_method: "m_pesa_paybill",
-        transaction_reference: parsed.transactionCode,
-        payment_date: parsed.paymentDate,
-        rent_period: firstOfMonth(parsed.paymentDate),
+        paymentDate: parsed.paymentDate,
+        paymentMethod: "m_pesa_paybill",
+        extracted: parsed,
+        extractionMethod: "regex",
         // Unknown senders need a reviewer to identify them before anything else.
         status: tenant.full_name ? "received" : "needs_review",
-        inbound_message_id: message.id,
-        extracted: parsed,
-        extraction_method: "regex",
-        created_by: message.captured_by,
-      })
-      .select("id")
-      .single();
-
-    if (insertError) {
-      // Unique (method, reference) index: another delivery of the same code won the race.
-      if (insertError.code === "23505") {
-        return await finish("duplicate", {
-          tenantId: tenant.id,
-          error: `M-Pesa code ${parsed.transactionCode} was already captured.`,
-        });
-      }
-      throw new Error(`Could not create payment: ${insertError.message}`);
+        mediaPath: null,
+      });
     }
 
-    return await finish("processed", { tenantId: tenant.id, paymentId: payment.id });
+    if (!body && message.media_id && !isImage) {
+      return await finish("failed", {
+        tenantId: tenant.id,
+        error: `${message.message_type} with no text: open WhatsApp and capture it by hand.`,
+      });
+    }
+
+    const needsModel = isImage || looksLikeMpesa(body);
+    if (!needsModel) {
+      return await finish("ignored", {
+        tenantId: tenant.id,
+        error: body
+          ? "Not a payment message."
+          : `Unsupported message type: ${message.message_type}`,
+      });
+    }
+
+    const settings = await loadModelSettings(admin);
+    if (!modelReady(settings)) {
+      return await finish("failed", {
+        tenantId: tenant.id,
+        error: isImage
+          ? "Screenshot with no text. Turn on model reading in Settings, or capture it by hand."
+          : "Looks like an M-Pesa message but does not match the paybill format.",
+      });
+    }
+
+    let modelInput: ModelInput;
+    let mediaPath: string | null = null;
+    if (isImage) {
+      const media = await loadMessageMedia(admin, message);
+      if (!media) {
+        return await finish("failed", {
+          tenantId: tenant.id,
+          error: "The attachment is not an image the model can read.",
+        });
+      }
+      mediaPath = media.path;
+      modelInput = {
+        kind: "image",
+        bytes: media.bytes,
+        mimeType: media.mimeType,
+        caption: body || null,
+      };
+    } else {
+      modelInput = { kind: "text", text: body };
+    }
+
+    const read = await extractWithModel(
+      admin,
+      settings.modelId,
+      modelInput,
+      message.id,
+      new Date(message.received_at),
+    );
+    if (read.outcome === "not_payment") {
+      return await finish("ignored", { tenantId: tenant.id, error: read.reason });
+    }
+    if (read.outcome === "invalid") {
+      return await finish("failed", { tenantId: tenant.id, error: read.reason });
+    }
+
+    return await record({
+      transactionCode: read.fields.transactionCode,
+      amount: read.fields.amount,
+      paymentDate: read.fields.paymentDate,
+      paymentMethod: read.fields.format === "paybill" ? "m_pesa_paybill" : "m_pesa_confirmation",
+      extracted: { ...read.fields, model: read.modelId, input: modelInput.kind },
+      extractionMethod: "model",
+      // A model reading always gets a person's eyes, even for a known sender.
+      status: "needs_review",
+      mediaPath,
+    });
   } catch (error) {
     return finish("failed", {
       error: error instanceof Error ? error.message : "Unexpected processing error.",
     });
   }
+}
+
+type PaymentCandidate = {
+  transactionCode: string;
+  amount: number;
+  paymentDate: string;
+  paymentMethod: PaymentInsert["payment_method"];
+  extracted: Json;
+  extractionMethod: "regex" | "model";
+  status: "received" | "needs_review";
+  mediaPath: string | null;
+};
+
+/**
+ * Creates the payment unless its M-Pesa code is already captured under any method.
+ * Returns the existing payment's id as `duplicateOf` (null when a concurrent delivery
+ * won the insert race and the id is not known).
+ */
+async function insertCapturedPayment(
+  admin: AdminClient,
+  message: InboundMessage,
+  tenant: Tenant,
+  candidate: PaymentCandidate,
+): Promise<{ paymentId: string; duplicateOf?: undefined } | { duplicateOf: string | null }> {
+  const { data: existing, error: existingError } = await admin
+    .from("payments")
+    .select("id")
+    .ilike("transaction_reference", candidate.transactionCode)
+    .limit(1)
+    .maybeSingle();
+  if (existingError) throw new Error(`Duplicate check failed: ${existingError.message}`);
+  if (existing) return { duplicateOf: existing.id };
+
+  const { data: payment, error: insertError } = await admin
+    .from("payments")
+    .insert({
+      tenant_id: tenant.id,
+      tenant_name: tenant.full_name ?? message.from_name ?? message.from_phone,
+      tenant_phone: message.from_phone,
+      property_name: tenant.property_name,
+      unit: tenant.unit,
+      amount: candidate.amount,
+      currency: "KES",
+      payment_method: candidate.paymentMethod,
+      transaction_reference: candidate.transactionCode,
+      payment_date: candidate.paymentDate,
+      rent_period: firstOfMonth(candidate.paymentDate),
+      status: candidate.status,
+      inbound_message_id: message.id,
+      extracted: candidate.extracted,
+      extraction_method: candidate.extractionMethod,
+      original_media_path: candidate.mediaPath,
+      created_by: message.captured_by,
+    })
+    .select("id")
+    .single();
+
+  if (insertError) {
+    // Unique (method, reference) index: another delivery of the same code won the race.
+    if (insertError.code === "23505") return { duplicateOf: null };
+    throw new Error(`Could not create payment: ${insertError.message}`);
+  }
+  return { paymentId: payment.id };
 }
 
 export type ManualPaymentInput = {

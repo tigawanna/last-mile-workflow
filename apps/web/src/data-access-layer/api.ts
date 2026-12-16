@@ -23,3 +23,10 @@ export async function postJson<T>(path: string, body?: unknown): Promise<T> {
   if (!response.ok) throw new Error(result.error ?? `Request failed (${response.status}).`);
   return result;
 }
+
+export async function getJson<T>(path: string): Promise<T> {
+  const response = await fetch(path, { headers: await authHeaders() });
+  const result = (await response.json()) as T & { error?: string };
+  if (!response.ok) throw new Error(result.error ?? `Request failed (${response.status}).`);
+  return result;
+}

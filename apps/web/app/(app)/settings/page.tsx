@@ -2,6 +2,7 @@
 
 import { CircleAlertIcon } from "lucide-react";
 
+import { ModelExtractionSettings } from "@/components/model-extraction-settings";
 import { PageHeader } from "@/components/page-header";
 import { themeOptions, useTheme } from "@/components/theme-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -14,7 +15,7 @@ import { useCurrentProfile } from "@/hooks/use-current-profile";
 import { initialsFor } from "@/lib/utils";
 
 export default function SettingsPage() {
-  const { profile, isLoading, error } = useCurrentProfile();
+  const { profile, userId, isAdmin, isLoading, error } = useCurrentProfile();
   const { theme, setTheme } = useTheme();
   const displayName = profile?.full_name || profile?.email || "Signed in";
 
@@ -52,7 +53,10 @@ export default function SettingsPage() {
 
   return (
     <div className="flex w-full max-w-3xl flex-col gap-6">
-      <PageHeader title="Settings" description="Your account and how the workspace looks." />
+      <PageHeader
+        title="Settings"
+        description="Your account, how the workspace looks and, for admins, paid features."
+      />
 
       <Card>
         <CardHeader>
@@ -91,6 +95,8 @@ export default function SettingsPage() {
           </ToggleGroup>
         </CardContent>
       </Card>
+
+      {isAdmin && userId ? <ModelExtractionSettings userId={userId} /> : null}
     </div>
   );
 }

@@ -71,6 +71,8 @@ export type Database = {
           is_forwarded: boolean;
           last_attempt_at: string | null;
           media_id: string | null;
+          media_mime_type: string | null;
+          media_path: string | null;
           message_type: string;
           payment_id: string | null;
           processing_error: string | null;
@@ -94,6 +96,8 @@ export type Database = {
           is_forwarded?: boolean;
           last_attempt_at?: string | null;
           media_id?: string | null;
+          media_mime_type?: string | null;
+          media_path?: string | null;
           message_type: string;
           payment_id?: string | null;
           processing_error?: string | null;
@@ -116,6 +120,8 @@ export type Database = {
           is_forwarded?: boolean;
           last_attempt_at?: string | null;
           media_id?: string | null;
+          media_mime_type?: string | null;
+          media_path?: string | null;
           message_type?: string;
           payment_id?: string | null;
           processing_error?: string | null;
@@ -138,6 +144,60 @@ export type Database = {
             columns: ["tenant_id"];
             isOneToOne: false;
             referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      model_runs: {
+        Row: {
+          cost_usd: number | null;
+          created_at: string;
+          error: string | null;
+          id: string;
+          inbound_message_id: string | null;
+          input_kind: string;
+          input_tokens: number | null;
+          latency_ms: number | null;
+          model_id: string;
+          outcome: string;
+          output: Json | null;
+          output_tokens: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          cost_usd?: number | null;
+          created_at?: string;
+          error?: string | null;
+          id?: string;
+          inbound_message_id?: string | null;
+          input_kind: string;
+          input_tokens?: number | null;
+          latency_ms?: number | null;
+          model_id: string;
+          outcome: string;
+          output?: Json | null;
+          output_tokens?: number | null;
+        };
+        Update: {
+          cost_usd?: number | null;
+          created_at?: string;
+          error?: string | null;
+          id?: string;
+          inbound_message_id?: string | null;
+          input_kind?: string;
+          input_tokens?: number | null;
+          latency_ms?: number | null;
+          model_id?: string;
+          outcome?: string;
+          output?: Json | null;
+          output_tokens?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "model_runs_inbound_message_id_fkey";
+            columns: ["inbound_message_id"];
+            isOneToOne: false;
+            referencedRelation: "inbound_messages";
             referencedColumns: ["id"];
           },
         ];
@@ -367,6 +427,34 @@ export type Database = {
           unit?: string | null;
           updated_at?: string;
           whatsapp_name?: string | null;
+        };
+        Relationships: [];
+      };
+      workspace_settings: {
+        Row: {
+          id: string;
+          model_extraction_enabled: boolean;
+          model_id: string | null;
+          singleton: boolean;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: string;
+          model_extraction_enabled?: boolean;
+          model_id?: string | null;
+          singleton?: boolean;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          id?: string;
+          model_extraction_enabled?: boolean;
+          model_id?: string | null;
+          singleton?: boolean;
+          updated_at?: string;
+          updated_by?: string | null;
         };
         Relationships: [];
       };

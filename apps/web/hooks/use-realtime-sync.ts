@@ -15,6 +15,8 @@ const affectedKeys: Record<string, QueryKey[]> = {
   payment_reviews: [queryKeys.payments],
   inbound_messages: [queryKeys.inbound, queryKeys.dashboard],
   tenants: [queryKeys.tenants, queryKeys.payments],
+  workspace_settings: [queryKeys.workspaceSettings],
+  model_runs: [queryKeys.modelUsage],
 };
 
 const FLUSH_AFTER_MS = 300;

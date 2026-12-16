@@ -101,19 +101,21 @@ Each is cheap to reverse now; change it here if it is wrong.
 
 Three days. Each day ends with the app running and the Demo tools walkthrough still working. Day 3 ends with docs that describe only what exists.
 
-### Day 1 (2026-12-17): model extraction
+### Day 1: model extraction (built 2026-12-16)
 
-- [ ] Migration: `workspace_settings` (single row: `model_extraction_enabled`, `model_id`, `accounting_webhook_url`, `dispute_template`), admin-only RLS, and `model_runs` (inbound message, model, input and output tokens, cost from OpenRouter's usage field, latency, result or error). Add `model_runs` to the realtime publication and `affectedKeys`.
-- [ ] `lib/capture/model.ts`: the LangChain chain described in Decisions. The prompt asks for code, amount, account, date and time, and whether the text is an M-Pesa confirmation at all. Output is validated with the shared Zod schema; invalid output is a `failed` message with the reason.
-- [ ] In `lib/capture/process.ts`: when the regex fails on text, or the message is an image, and the setting is on and the key is set, call the model. Store the fields in `extracted` with `extraction_method = 'model'` and always create the payment as `needs_review`. Unknown sender handling is unchanged.
-- [ ] Images: for Demo tools, store a few synthetic SMS screenshots in Storage and point simulated image messages at them. With a live Meta token, download the media through the Graph API first.
-- [ ] Settings → **Model extraction** (admin): switch, model picker from `GET https://openrouter.ai/api/v1/models` filtered to models that accept images and structured output, sorted by price, a note to set a spending limit on the key, and this month's spend from `model_runs`. If `OPENROUTER_API_KEY` is missing, the switch is disabled and says so.
-- [ ] Review dialog and payment details show "Read by model (model name)" next to the fields, so reviewers know to check them closely.
-- [ ] Demo tools: the "messy" run includes Buy Goods texts and screenshots, which now land in review instead of `failed`.
+Migration `20261217090000_model_extraction.sql`.
+
+- [x] `workspace_settings` (one row: `model_extraction_enabled`, `model_id`; admin-only update, audited) and `model_runs` (message, model, input kind, outcome, tokens, cost at listed price, latency, output, error). Both are in the realtime publication and `affectedKeys`. The accounting URL and dispute template columns come with Day 2 and Day 3.
+- [x] `lib/capture/model-extraction.ts`: LangChain `ChatOpenAI` pointed at OpenRouter, `withStructuredOutput` through a tool call (`record_mpesa_payment`) against the Zod schema in `lib/capture/model-fields.ts`. `validateModelExtraction` refuses a code that is not 10 letters and digits, a missing amount or date, and a date more than two days after the message arrived.
+- [x] `lib/capture/process.ts`: regex first; when it fails on M-Pesa-looking text, or the message is an image, and model reading is on with a key set, the model reads it. Results: payment as `needs_review` with `extraction_method = 'model'`, `ignored` when the model says it is not a confirmation, `failed` with the reason otherwise. With model reading off, behaviour is unchanged.
+- [x] Images: `lib/capture/media.ts` downloads from the Graph API with `WHATSAPP_ACCESS_TOKEN` and copies the image into `payment-proof/inbound/` (`inbound_messages.media_path`). Demo tools draw a synthetic SMS screenshot with `next/og` for each simulated image message; "Clear simulated data" removes them.
+- [x] Settings → **Model reading** (admin): switch, searchable model picker from OpenRouter's public list (image input and tool calling, cheapest first, batch-only variants left out), price per million tokens, a per-message estimate, and this month's calls, failures and spend from `model_runs`. Without `OPENROUTER_API_KEY` the switch is disabled and the card says how to add it.
+- [x] Review dialog shows the screenshot and a "Read by model · <model id>" badge; payment details already compare what was read with what is saved. The capture log dialog shows the screenshot.
+- [ ] **Run it against a real key.** The chain was checked against a stubbed OpenRouter response (request shape, tool call, image part, token usage, validation). No live call has been made yet: add `OPENROUTER_API_KEY`, turn on model reading, send a messy Demo tools run and check that screenshots and Buy Goods texts land in review with sensible fields. If the chosen model handles tool calls badly, pick another in Settings.
 
 ### Day 2 (2026-12-18): month-end reconciliation and dispute messages
 
-- [ ] Migration: `reconciliation_runs` (`period`, `file_path`, `run_by`, `run_at`, `matched_count`, `disputed_count`, `unclaimed_count`), `payments.reconciliation_run_id`, a `reconcile_payments` RPC that sets statuses and writes `payment_reviews` rows (`decision` gains `reconciled`) in one transaction.
+- [ ] Migration: add `dispute_template` to `workspace_settings`; `reconciliation_runs` (`period`, `file_path`, `run_by`, `run_at`, `matched_count`, `disputed_count`, `unclaimed_count`), `payments.reconciliation_run_id`, a `reconcile_payments` RPC that sets statuses and writes `payment_reviews` rows (`decision` gains `reconciled`) in one transaction.
 - [ ] `/reconciliation` (admin): upload the statement as CSV or XLSX for a month. The file goes to Storage. Parse in a route handler; search **every cell** for each payment's `transaction_reference`, because banks put the M-Pesa code in different columns.
 - [ ] Preview before applying: verified and found → `reconciled`; unverified and found → `reconciled` (listed separately); verified and not found → `disputed`; codes on the statement that match no payment → "on the statement, not claimed", shown for follow-up but not stored as payments.
 - [ ] Reconciliation never touches rejected payments and never moves a payment out of `disputed`. Resolving a dispute is a reviewer action.
@@ -128,7 +130,7 @@ Three days. Each day ends with the app running and the Demo tools walkthrough st
 
 ### Day 3 (2026-12-19): accounting export, docs, recording prep
 
-- [ ] Migration: `accounting_exports` (`sent_by`, `sent_at`, `payment_count`, `total_amount`, `response_status`, `response_body`), `payments.accounting_export_id`.
+- [ ] Migration: add `accounting_webhook_url` to `workspace_settings`; `accounting_exports` (`sent_by`, `sent_at`, `payment_count`, `total_amount`, `response_status`, `response_body`), `payments.accounting_export_id`.
 - [ ] `/export` (admin): verified payments not yet exported, all selected by default, with totals. **Send N payments to accounting** POSTs one JSON batch to `workspace_settings.accounting_webhook_url`, signed with HMAC-SHA256 in an `X-Signature-256` header (`ACCOUNTING_WEBHOOK_SECRET`) and carrying an idempotency key per payment. A non-2xx response leaves the payments unexported and shows the error.
 - [ ] Dev-only receiver `/api/dev/accounting-sink` that checks the signature and stores what it received, plus a panel in Demo tools showing the last batches, so the export is visible without a real accounting system.
 - [ ] Overview: cards or links for "ready to export" and "disputed, not yet messaged".
