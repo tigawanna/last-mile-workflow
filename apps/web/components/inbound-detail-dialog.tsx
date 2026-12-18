@@ -1,6 +1,13 @@
 "use client";
 
-import { CircleAlertIcon, PencilLineIcon, ReceiptTextIcon, RotateCwIcon } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  CircleAlertIcon,
+  PencilLineIcon,
+  ReceiptTextIcon,
+  RotateCwIcon,
+  SendIcon,
+} from "lucide-react";
 import { useState } from "react";
 
 import { ManualPaymentForm } from "@/components/manual-payment-form";
@@ -13,6 +20,7 @@ import {
   RawPayload,
 } from "@/components/message-source";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,7 +30,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { toast } from "@/components/ui/toast";
 import type { InboundMessage } from "@/lib/supabase";
+import { notifyInboundMutationOptions } from "@/src/data-access-layer/inbound/inbound-query-options";
+import { queryKeys } from "@/src/data-access-layer/query-keys";
 
 const retryable = new Set(["failed", "pending", "ignored"]);
 
@@ -80,9 +91,34 @@ function MessageBody({
   retryError: Error | null;
   startEntering: boolean;
 }) {
+  const queryClient = useQueryClient();
   const [entering, setEntering] = useState(startEntering);
-  // Anything the system could not turn into a payment can be typed in by a person.
-  const needsPerson = !message.payment_id && retryable.has(message.processing_status);
+  // Anything the system could not turn into a payment can be typed in by a person, and so
+  // can the rest of a flagged message (several confirmations, one unreadable).
+  const needsPerson =
+    Boolean(message.escalated_at) ||
+    (!message.payment_id && retryable.has(message.processing_status));
+  const notify = useMutation({
+    ...notifyInboundMutationOptions,
+    onSuccess: async (result) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.inbound }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.outboundMessages }),
+      ]);
+      toast.add({
+        title:
+          result.status === "simulated"
+            ? "Resend request logged (simulated)"
+            : result.status === "sent"
+              ? "Resend request sent"
+              : "Resend request failed",
+        description: result.error ?? undefined,
+        type: result.status === "failed" ? "error" : "info",
+      });
+    },
+    onError: (error) =>
+      toast.add({ title: "Could not send the request", description: error.message, type: "error" }),
+  });
 
   return (
     <>
@@ -90,6 +126,11 @@ function MessageBody({
         <DialogTitle className="flex flex-wrap items-center gap-2">
           Message from {message.from_name ?? message.from_phone}
           <ProcessingStatusBadge status={message.processing_status} />
+          {message.escalated_at ? (
+            <Badge variant="warning-light">Needs manual check</Badge>
+          ) : message.failure_notice_sent_at ? (
+            <Badge variant="outline">Resend requested</Badge>
+          ) : null}
         </DialogTitle>
         <DialogDescription>
           {message.processing_error ??
@@ -98,6 +139,20 @@ function MessageBody({
         </DialogDescription>
       </DialogHeader>
       <div className="flex max-h-[65vh] flex-col gap-4 overflow-y-auto p-4 *:shrink-0">
+        {message.escalated_at ? (
+          <Alert className="*:[svg]:text-warning">
+            <CircleAlertIcon />
+            <AlertDescription>
+              Flagged for a person: automatic capture stopped here for the reason above. Read the
+              message, and enter any payment it holds that is not captured yet.
+            </AlertDescription>
+          </Alert>
+        ) : message.failure_notice_sent_at ? (
+          <p className="text-sm text-muted-foreground">
+            We asked the sender to resend the original M-Pesa SMS unmodified, showing the M-Pesa
+            code and the amount.
+          </p>
+        ) : null}
         {message.media_path ? (
           <PaymentMedia path={message.media_path} label={message.from_phone} size="preview" />
         ) : null}
@@ -129,6 +184,16 @@ function MessageBody({
         ) : null}
       </div>
       <DialogFooter className="m-0 rounded-b-xl border-t p-4">
+        {message.processing_status === "failed" && !message.payment_id ? (
+          <Button
+            variant="outline"
+            disabled={notify.isPending}
+            onClick={() => notify.mutate(message.id)}
+          >
+            <SendIcon data-icon="inline-start" />
+            {notify.isPending ? "Sending…" : "Ask sender to resend"}
+          </Button>
+        ) : null}
         {retryable.has(message.processing_status) ? (
           <Button variant="outline" disabled={retrying} onClick={() => onRetry(message.id)}>
             <RotateCwIcon data-icon="inline-start" />

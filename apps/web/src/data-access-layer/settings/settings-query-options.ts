@@ -24,7 +24,9 @@ export const workspaceSettingsQueryOptions = queryOptions({
   queryFn: async () => {
     const { data, error } = await getSupabaseBrowserClient()
       .from("workspace_settings")
-      .select("id, model_extraction_enabled, model_id, updated_at")
+      .select(
+        "id, model_extraction_enabled, model_id, unreadable_reply_enabled, unreadable_reply_template, updated_at",
+      )
       .single();
     if (error) throw new Error(error.message);
     return data;
@@ -56,6 +58,31 @@ export const updateModelSettingsMutationOptions = mutationOptions({
     const { error } = await getSupabaseBrowserClient()
       .from("workspace_settings")
       .update({ model_extraction_enabled: enabled, model_id: modelId, updated_by: userId })
+      .eq("id", id);
+    if (error) throw new Error(error.message);
+  },
+});
+
+export type UnreadableReplySettingsInput = {
+  id: string;
+  userId: string;
+  enabled?: boolean;
+  template?: string;
+};
+
+export const updateUnreadableReplySettingsMutationOptions = mutationOptions({
+  mutationKey: [...queryKeys.workspaceSettings, "unreadable-reply"],
+  mutationFn: async ({ id, userId, enabled, template }: UnreadableReplySettingsInput) => {
+    const update: {
+      updated_by: string;
+      unreadable_reply_enabled?: boolean;
+      unreadable_reply_template?: string;
+    } = { updated_by: userId };
+    if (enabled !== undefined) update.unreadable_reply_enabled = enabled;
+    if (template !== undefined) update.unreadable_reply_template = template;
+    const { error } = await getSupabaseBrowserClient()
+      .from("workspace_settings")
+      .update(update)
       .eq("id", id);
     if (error) throw new Error(error.message);
   },

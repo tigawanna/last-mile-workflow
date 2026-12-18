@@ -12,6 +12,7 @@ export type PlanOutcome =
   | "reconcile"
   | "reconcile_unverified"
   | "clear_dispute"
+  | "amount_mismatch"
   | "identify_first"
   | "dispute";
 
@@ -26,7 +27,7 @@ export type PreviewPayment = Pick<
   | "transaction_reference"
   | "payment_date"
   | "status"
->;
+> & { statement_amount: number | null };
 
 export type ReconciliationPreview = {
   period: string;
@@ -67,24 +68,34 @@ export async function previewStatement(
   fileName: string,
 ): Promise<ReconciliationPreview> {
   const statement = await readStatement(await downloadStatement(admin, filePath), fileName);
-  const codes = [...statement.lines.keys()];
+  const codes = [...statement.codes.keys()];
   if (codes.length === 0) {
     throw new ApiError(400, "No M-Pesa codes found in this file. Is it the right statement?");
   }
+  const amounts = Object.fromEntries(
+    [...statement.codes.entries()]
+      .filter(([, entry]) => entry.amount !== null)
+      .map(([code, entry]) => [code, entry.amount]),
+  );
 
   const caller = callerClient(request);
   const { data, error } = await caller.rpc("preview_reconciliation", {
     p_period: period,
     p_codes: codes,
+    p_amounts: amounts,
   });
   if (error) throw new ApiError(400, error.message);
   const result = data as {
-    plan: Array<{ payment_id: string; outcome: PlanOutcome }>;
+    plan: Array<{
+      payment_id: string;
+      outcome: PlanOutcome;
+      statement_amount: number | null;
+    }>;
     unclaimed: string[];
   };
 
   const ids = result.plan.map((row) => row.payment_id);
-  const payments = new Map<string, PreviewPayment>();
+  const payments = new Map<string, Omit<PreviewPayment, "statement_amount">>();
   for (let start = 0; start < ids.length; start += 100) {
     const { data: rows, error: loadError } = await admin
       .from("payments")
@@ -98,12 +109,18 @@ export async function previewStatement(
     reconcile: [],
     reconcile_unverified: [],
     clear_dispute: [],
+    amount_mismatch: [],
     identify_first: [],
     dispute: [],
   };
   for (const row of result.plan) {
     const payment = payments.get(row.payment_id);
-    if (payment) groups[row.outcome].push(payment);
+    if (payment) {
+      groups[row.outcome].push({
+        ...payment,
+        statement_amount: row.statement_amount === null ? null : Number(row.statement_amount),
+      });
+    }
   }
   for (const list of Object.values(groups)) {
     list.sort((a, b) => a.payment_date.localeCompare(b.payment_date));
@@ -116,7 +133,10 @@ export async function previewStatement(
     rowCount: statement.rowCount,
     codeCount: codes.length,
     groups,
-    unclaimed: result.unclaimed.map((code) => ({ code, line: statement.lines.get(code) ?? "" })),
+    unclaimed: result.unclaimed.map((code) => ({
+      code,
+      line: statement.codes.get(code)?.line ?? "",
+    })),
   };
 }
 
@@ -128,9 +148,15 @@ export async function applyStatement(
   fileName: string,
 ) {
   const statement = await readStatement(await downloadStatement(admin, filePath), fileName);
+  const amounts = Object.fromEntries(
+    [...statement.codes.entries()]
+      .filter(([, entry]) => entry.amount !== null)
+      .map(([code, entry]) => [code, entry.amount]),
+  );
   const { data, error } = await callerClient(request).rpc("reconcile_payments", {
     p_period: period,
-    p_codes: [...statement.lines.keys()],
+    p_codes: [...statement.codes.keys()],
+    p_amounts: amounts,
     p_file_path: filePath,
     p_file_name: fileName,
   });

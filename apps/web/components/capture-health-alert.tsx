@@ -21,6 +21,7 @@ export function CaptureHealthAlert({ action }: { action?: React.ReactNode }) {
   const total = health.failed + health.stuck;
   const detail = [
     health.failed > 0 ? `${health.failed} could not be read` : null,
+    health.escalated > 0 ? `${health.escalated} needing a manual check` : null,
     health.stuck > 0
       ? `${health.stuck} never finished processing (over ${STUCK_AFTER_MINUTES} min)`
       : null,

@@ -35,6 +35,7 @@ export type ManualCaptureInput = {
 
 export type CaptureHealth = {
   failed: number;
+  escalated: number;
   stuck: number;
   receivedToday: number;
 };
@@ -119,15 +120,21 @@ export const captureHealthQueryOptions = queryOptions({
 
     const count = () =>
       supabase.from("inbound_messages").select("id", { count: "exact", head: true });
-    const [failed, stuck, today] = await Promise.all([
+    const [failed, escalated, stuck, today] = await Promise.all([
       count().eq("processing_status", "failed"),
+      count().eq("processing_status", "failed").not("escalated_at", "is", null),
       count().eq("processing_status", "pending").lt("created_at", stuckBefore),
       count().gte("received_at", startOfToday.toISOString()),
     ]);
-    const firstError = failed.error ?? stuck.error ?? today.error;
+    const firstError = failed.error ?? escalated.error ?? stuck.error ?? today.error;
     if (firstError) throw new Error(firstError.message);
 
-    return { failed: failed.count ?? 0, stuck: stuck.count ?? 0, receivedToday: today.count ?? 0 };
+    return {
+      failed: failed.count ?? 0,
+      escalated: escalated.count ?? 0,
+      stuck: stuck.count ?? 0,
+      receivedToday: today.count ?? 0,
+    };
   },
   refetchInterval: 60_000,
 });
@@ -156,4 +163,17 @@ export const retryInboundMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.inbound, "retry"],
   mutationFn: (messageId: string) =>
     postJson<ProcessingResult>(`/api/inbound/${encodeURIComponent(messageId)}/retry`),
+});
+
+export type UnreadableNoticeResult = {
+  status: "simulated" | "sent" | "failed";
+  body: string;
+  error: string | null;
+};
+
+/** Staff action: send a failed sender the resend request again. */
+export const notifyInboundMutationOptions = mutationOptions({
+  mutationKey: [...queryKeys.inbound, "notify"],
+  mutationFn: (messageId: string) =>
+    postJson<UnreadableNoticeResult>(`/api/inbound/${encodeURIComponent(messageId)}/notify`),
 });

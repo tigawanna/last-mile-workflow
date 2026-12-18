@@ -8,9 +8,10 @@ import {
   requireDevTools,
   simulateIncomingMessage,
 } from "@/lib/dev/demo-data";
+import { messageMixKeys } from "@/lib/dev/message-mix";
 
 const actionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("simulate"), withProblems: z.boolean() }),
+  z.object({ action: z.literal("simulate"), include: z.array(z.enum(messageMixKeys)) }),
   z.object({ action: z.literal("add-tenants"), count: z.number().int().min(1).max(200) }),
   z.object({ action: z.literal("add-history"), months: z.number().int().min(1).max(12) }),
   z.object({ action: z.literal("clear") }),
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
 
     switch (input.action) {
       case "simulate":
-        return Response.json(await simulateIncomingMessage(adminClient, input.withProblems));
+        return Response.json(await simulateIncomingMessage(adminClient, input.include));
       case "add-tenants":
         return Response.json({ added: await addSampleTenants(adminClient, input.count) });
       case "add-history":

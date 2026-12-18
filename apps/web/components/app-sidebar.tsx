@@ -24,7 +24,7 @@ import {
 
 import { CommandPaletteMenuItem } from "@/components/command-palette";
 import { DashboardSidebarUser } from "@/components/dashboard-sidebar-user";
-import { DevToolsMenuItem } from "@/components/dev/dev-tools-sheet";
+import { DevToolsMenuItem } from "@/components/dev/dev-tools-panel";
 import {
   Sidebar,
   SidebarContent,
@@ -208,10 +208,7 @@ export function AppSidebar({
             </SidebarMenu>
             {renderLinks(accountNavigation)}
             <SidebarMenu>
-              <DevToolsMenuItem
-                isAdmin={isAdmin}
-                adminName={profile?.full_name ?? email ?? "Admin"}
-              />
+              <DevToolsMenuItem isAdmin={isAdmin} />
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

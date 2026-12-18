@@ -105,6 +105,8 @@ export type Database = {
           captured_by: string | null;
           channel: string;
           created_at: string;
+          escalated_at: string | null;
+          failure_notice_sent_at: string | null;
           from_name: string | null;
           from_phone: string;
           id: string;
@@ -116,6 +118,7 @@ export type Database = {
           message_type: string;
           payment_id: string | null;
           processing_error: string | null;
+          processing_started_at: string | null;
           processing_status: string;
           provider_message_id: string | null;
           raw: NonNullable<Json>;
@@ -130,6 +133,8 @@ export type Database = {
           captured_by?: string | null;
           channel?: string;
           created_at?: string;
+          escalated_at?: string | null;
+          failure_notice_sent_at?: string | null;
           from_name?: string | null;
           from_phone: string;
           id?: string;
@@ -141,6 +146,7 @@ export type Database = {
           message_type: string;
           payment_id?: string | null;
           processing_error?: string | null;
+          processing_started_at?: string | null;
           processing_status?: string;
           provider_message_id?: string | null;
           raw?: NonNullable<Json>;
@@ -154,6 +160,8 @@ export type Database = {
           captured_by?: string | null;
           channel?: string;
           created_at?: string;
+          escalated_at?: string | null;
+          failure_notice_sent_at?: string | null;
           from_name?: string | null;
           from_phone?: string;
           id?: string;
@@ -165,6 +173,7 @@ export type Database = {
           message_type?: string;
           payment_id?: string | null;
           processing_error?: string | null;
+          processing_started_at?: string | null;
           processing_status?: string;
           provider_message_id?: string | null;
           raw?: NonNullable<Json>;
@@ -194,6 +203,7 @@ export type Database = {
           created_at: string;
           error: string | null;
           id: string;
+          inbound_message_id: string | null;
           kind: string;
           payment_id: string | null;
           provider_message_id: string | null;
@@ -209,6 +219,7 @@ export type Database = {
           created_at?: string;
           error?: string | null;
           id?: string;
+          inbound_message_id?: string | null;
           kind: string;
           payment_id?: string | null;
           provider_message_id?: string | null;
@@ -223,6 +234,7 @@ export type Database = {
           created_at?: string;
           error?: string | null;
           id?: string;
+          inbound_message_id?: string | null;
           kind?: string;
           payment_id?: string | null;
           provider_message_id?: string | null;
@@ -233,6 +245,13 @@ export type Database = {
           to_phone?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "messages_outbound_inbound_message_id_fkey";
+            columns: ["inbound_message_id"];
+            isOneToOne: false;
+            referencedRelation: "inbound_messages";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "messages_outbound_payment_id_fkey";
             columns: ["payment_id"];
@@ -369,6 +388,7 @@ export type Database = {
           rent_period: string | null;
           reviewed_at: string | null;
           reviewed_by: string | null;
+          statement_amount: number | null;
           status: string;
           tenant_id: string | null;
           tenant_name: string;
@@ -398,6 +418,7 @@ export type Database = {
           rent_period?: string | null;
           reviewed_at?: string | null;
           reviewed_by?: string | null;
+          statement_amount?: number | null;
           status?: string;
           tenant_id?: string | null;
           tenant_name: string;
@@ -426,6 +447,7 @@ export type Database = {
           rent_period?: string | null;
           reviewed_at?: string | null;
           reviewed_by?: string | null;
+          statement_amount?: number | null;
           status?: string;
           tenant_id?: string | null;
           tenant_name?: string;
@@ -507,6 +529,7 @@ export type Database = {
           file_name: string | null;
           file_path: string;
           id: string;
+          insufficient_count: number;
           matched_count: number;
           period: string;
           run_at: string;
@@ -522,6 +545,7 @@ export type Database = {
           file_name?: string | null;
           file_path: string;
           id?: string;
+          insufficient_count?: number;
           matched_count?: number;
           period: string;
           run_at?: string;
@@ -536,6 +560,7 @@ export type Database = {
           file_name?: string | null;
           file_path?: string;
           id?: string;
+          insufficient_count?: number;
           matched_count?: number;
           period?: string;
           run_at?: string;
@@ -605,9 +630,12 @@ export type Database = {
           accounting_webhook_url: string | null;
           dispute_template: string;
           id: string;
+          insufficient_template: string;
           model_extraction_enabled: boolean;
           model_id: string | null;
           singleton: boolean;
+          unreadable_reply_enabled: boolean;
+          unreadable_reply_template: string;
           updated_at: string;
           updated_by: string | null;
         };
@@ -616,9 +644,12 @@ export type Database = {
           accounting_webhook_url?: string | null;
           dispute_template?: string;
           id?: string;
+          insufficient_template?: string;
           model_extraction_enabled?: boolean;
           model_id?: string | null;
           singleton?: boolean;
+          unreadable_reply_enabled?: boolean;
+          unreadable_reply_template?: string;
           updated_at?: string;
           updated_by?: string | null;
         };
@@ -626,9 +657,12 @@ export type Database = {
           accounting_webhook_url?: string | null;
           dispute_template?: string;
           id?: string;
+          insufficient_template?: string;
           model_extraction_enabled?: boolean;
           model_id?: string | null;
           singleton?: boolean;
+          unreadable_reply_enabled?: boolean;
+          unreadable_reply_template?: string;
           updated_at?: string;
           updated_by?: string | null;
         };
@@ -661,6 +695,7 @@ export type Database = {
           rent_period: string | null;
           reviewed_at: string | null;
           reviewed_by: string | null;
+          statement_amount: number | null;
           status: string;
           tenant_id: string | null;
           tenant_name: string;
@@ -676,9 +711,18 @@ export type Database = {
           isSetofReturn: false;
         };
       };
-      preview_reconciliation: { Args: { p_codes: string[]; p_period: string }; Returns: Json };
+      preview_reconciliation: {
+        Args: { p_amounts?: Json; p_codes: string[]; p_period: string };
+        Returns: Json;
+      };
       reconcile_payments: {
-        Args: { p_codes: string[]; p_file_name?: string; p_file_path: string; p_period: string };
+        Args: {
+          p_amounts?: Json;
+          p_codes: string[];
+          p_file_name?: string;
+          p_file_path: string;
+          p_period: string;
+        };
         Returns: {
           cleared_dispute_count: number;
           confirmed_unverified_count: number;
@@ -686,6 +730,7 @@ export type Database = {
           file_name: string | null;
           file_path: string;
           id: string;
+          insufficient_count: number;
           matched_count: number;
           period: string;
           run_at: string;
@@ -728,6 +773,7 @@ export type Database = {
           rent_period: string | null;
           reviewed_at: string | null;
           reviewed_by: string | null;
+          statement_amount: number | null;
           status: string;
           tenant_id: string | null;
           tenant_name: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { FileTextIcon, ImageIcon, ImageOffIcon } from "lucide-react";
+import { ExternalLinkIcon, FileTextIcon, ImageIcon, ImageOffIcon } from "lucide-react";
 import { useState } from "react";
 
 import { paymentMediaUrlQueryOptions } from "@/src/data-access-layer/payments/payments-query-options";
@@ -18,7 +18,10 @@ export function PaymentMedia({
 }: {
   path: string | null;
   label: string;
-  /** thumbnail: a 56px square for lists. preview: the whole image, for reading it. */
+  /**
+   * thumbnail: a 56px square for lists. preview: the whole image or PDF, for reading it.
+   * PDFs show in the browser's own viewer; a thumbnail can only label them.
+   */
   size?: keyof typeof boxClass;
 }) {
   const box = boxClass[size];
@@ -69,6 +72,24 @@ export function PaymentMedia({
   }
 
   const image = looksLikeImage(source);
+  const pdf = looksLikePdf(source);
+
+  if (pdf && size === "preview") {
+    return (
+      <div className={`flex ${box} flex-col overflow-hidden rounded-lg border bg-muted/30`}>
+        <iframe src={url} title={`Proof for ${label} (PDF)`} className="min-h-0 flex-1 bg-white" />
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className="flex items-center gap-1.5 border-t px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+        >
+          <ExternalLinkIcon className="size-3.5" aria-hidden />
+          Open PDF in a new tab
+        </a>
+      </div>
+    );
+  }
 
   return (
     <a
@@ -91,8 +112,9 @@ export function PaymentMedia({
           onError={() => setFailedUrl(url)}
         />
       ) : (
-        <span className="flex size-full items-center justify-center text-muted-foreground">
+        <span className="flex size-full flex-col items-center justify-center gap-0.5 text-muted-foreground">
           <FileTextIcon className="size-5" aria-hidden />
+          {pdf ? <span className="text-[0.6rem] font-medium">PDF</span> : null}
         </span>
       )}
     </a>
@@ -101,6 +123,10 @@ export function PaymentMedia({
 
 function isDirectMediaSource(value: string): boolean {
   return /^(https?:|data:|blob:|\/)/i.test(value);
+}
+
+function looksLikePdf(value: string): boolean {
+  return /^data:application\/pdf/i.test(value) || /\.pdf(\?|#|$)/i.test(value);
 }
 
 function looksLikeImage(value: string): boolean {

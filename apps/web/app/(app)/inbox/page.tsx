@@ -23,6 +23,7 @@ import { PageHeader } from "@/components/page-header";
 import { PaymentDetailDialog } from "@/components/payment-detail-dialog";
 import { PaymentSheet } from "@/components/payment-sheet";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -248,7 +249,14 @@ function Inbox() {
                       </p>
                     </TableCell>
                     <TableCell className="max-w-64 whitespace-normal">
-                      <ProcessingStatusBadge status={message.processing_status} />
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <ProcessingStatusBadge status={message.processing_status} />
+                        {message.escalated_at ? (
+                          <Badge variant="warning-light">Needs manual check</Badge>
+                        ) : message.failure_notice_sent_at ? (
+                          <Badge variant="outline">Resend requested</Badge>
+                        ) : null}
+                      </div>
                       {message.processing_error ? (
                         <p className="mt-1 text-xs text-muted-foreground">
                           {message.processing_error}

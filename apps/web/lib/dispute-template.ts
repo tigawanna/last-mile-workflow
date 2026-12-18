@@ -4,7 +4,8 @@ import { format } from "date-fns";
 export const templateVariables = [
   { key: "tenant_name", label: "Tenant name" },
   { key: "code", label: "M-Pesa code" },
-  { key: "amount", label: "Amount" },
+  { key: "amount", label: "Message amount" },
+  { key: "statement_amount", label: "Statement amount" },
   { key: "payment_date", label: "Payment date" },
   { key: "period", label: "Statement month" },
   { key: "unit", label: "Unit" },
@@ -16,6 +17,7 @@ export type TemplatePayment = {
   tenant_name: string;
   transaction_reference: string | null;
   amount: number;
+  statement_amount?: number | null;
   payment_date: string;
   unit: string | null;
 };
@@ -26,6 +28,10 @@ export function templateValues(payment: TemplatePayment): Record<TemplateKey, st
     tenant_name: payment.tenant_name.replace(/^Sample /, ""),
     code: payment.transaction_reference ?? "(no code)",
     amount: Number(payment.amount).toLocaleString("en-KE", { maximumFractionDigits: 2 }),
+    statement_amount:
+      payment.statement_amount === null || payment.statement_amount === undefined
+        ? "(not on the statement)"
+        : Number(payment.statement_amount).toLocaleString("en-KE", { maximumFractionDigits: 2 }),
     payment_date: format(paid, "d MMM yyyy"),
     period: format(paid, "MMMM yyyy"),
     unit: payment.unit ?? "your unit",

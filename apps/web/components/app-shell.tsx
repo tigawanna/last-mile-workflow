@@ -8,6 +8,7 @@ import type { User } from "@supabase/supabase-js";
 import { AppSidebar, navigationLabel, tenantPaths } from "@/components/app-sidebar";
 import { CommandPalette } from "@/components/command-palette";
 import { ImpersonationBanner } from "@/components/dev/impersonation-banner";
+import { DevToolsLauncher } from "@/components/dev/dev-tools-panel";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -127,6 +128,10 @@ function ShellLayout({
     <SidebarProvider>
       <AppSidebar profile={profile} email={email} mode={mode} live={live} />
       <CommandPalette mode={mode} />
+      <DevToolsLauncher
+        isAdmin={mode.kind === "staff" && mode.isAdmin}
+        adminName={profile?.full_name ?? email ?? "Admin"}
+      />
       <SidebarInset>
         <ImpersonationBanner />
         {/* Phones only: the sidebar is an off-canvas sheet there and needs an opener. */}

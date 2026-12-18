@@ -46,6 +46,8 @@ export type ModelInput =
 export type ModelExtractionResult = ModelFieldsResult & {
   modelId: string;
   output: ModelExtraction | null;
+  /** The call itself failed (no key, network, provider error): not the sender's fault. */
+  callFailed: boolean;
 };
 
 function humanMessage(input: ModelInput): HumanMessage {
@@ -143,5 +145,5 @@ export async function extractWithModel(
   });
   if (logError) throw new Error(`Could not log model run: ${logError.message}`);
 
-  return { ...result, modelId, output };
+  return { ...result, modelId, output, callFailed: callError !== null };
 }

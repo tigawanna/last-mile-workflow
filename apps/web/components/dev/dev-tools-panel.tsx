@@ -1,19 +1,29 @@
 "use client";
 
+import { useFormatForDisplay, useHotkey } from "@tanstack/react-hotkeys";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   CircleAlertIcon,
   FlaskConicalIcon,
+  Maximize2Icon,
+  Minimize2Icon,
   ShieldIcon,
   SquareIcon,
   UndoIcon,
   UserRoundIcon,
+  XIcon,
   ZapIcon,
 } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { cn } from "cn";
 
 import { impersonate, stopImpersonating, useImpersonation } from "@/components/dev/impersonation";
-import { startSimulation, stopSimulation, useSimulation } from "@/components/dev/simulation-store";
+import {
+  setMessageMix,
+  startSimulation,
+  stopSimulation,
+  useSimulation,
+} from "@/components/dev/simulation-store";
 import { tenantLabel } from "@/components/tenant-search-list";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -47,18 +57,13 @@ import {
   FieldSeparator,
   FieldSet,
 } from "@/components/ui/field";
+import { Kbd } from "@/components/ui/kbd";
 import { Progress } from "@/components/ui/progress";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { devToolsEnabled } from "@/lib/dev-tools";
+import { messageMixKeys, messageMixOptions } from "@/lib/dev/message-mix";
 import { postJson } from "@/src/data-access-layer/api";
 import { profilesQueryOptions } from "@/src/data-access-layer/profiles/profiles-query-options";
 import { tenantsQueryOptions } from "@/src/data-access-layer/tenants/tenants-query-options";
@@ -75,16 +80,25 @@ const resultLabels: Record<string, string> = {
   duplicate: "duplicate",
   failed: "failed",
   ignored: "not a payment",
-  stored: "stored",
+  resend: "resend asked",
+  flagged: "flagged for staff",
+  pending: "still processing",
 };
 
-// Open state lives outside React so the command palette can open the drawer too.
+const panelId = "demo-tools-panel";
+export const devToolsHotkey = "Mod+Shift+[Backquote]";
+
+// Open state lives outside React so the command palette can open the panel too.
 let drawerOpen = false;
 const drawerListeners = new Set<() => void>();
 
 export function setDevToolsOpen(open: boolean) {
   drawerOpen = open;
   for (const listener of drawerListeners) listener();
+}
+
+export function toggleDevTools() {
+  setDevToolsOpen(!drawerOpen);
 }
 
 function useDevToolsOpen(): boolean {
@@ -99,84 +113,168 @@ function useDevToolsOpen(): boolean {
 }
 
 /** Sidebar entry for the demo tools; renders nothing outside development. */
-export function DevToolsMenuItem({ isAdmin, adminName }: { isAdmin: boolean; adminName: string }) {
+export function DevToolsMenuItem({ isAdmin }: { isAdmin: boolean }) {
   const impersonation = useImpersonation();
   const simulation = useSimulation();
-  const open = useDevToolsOpen();
+  const formatForDisplay = useFormatForDisplay();
   if (!devToolsEnabled || (!isAdmin && !impersonation)) return null;
 
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton tooltip="Demo tools" onClick={() => setDevToolsOpen(true)}>
+      <SidebarMenuButton
+        tooltip={`Demo tools (${formatForDisplay(devToolsHotkey)})`}
+        onClick={toggleDevTools}
+      >
         <FlaskConicalIcon />
         <span>Demo tools</span>
         {simulation.running ? (
           <Badge variant="secondary" className="ml-auto tabular-nums">
             {simulation.sent}/{simulation.total}
           </Badge>
-        ) : null}
+        ) : (
+          <Kbd className="ml-auto group-data-[collapsible=icon]:hidden">
+            {formatForDisplay(devToolsHotkey)}
+          </Kbd>
+        )}
       </SidebarMenuButton>
-      <DevToolsSheet
-        open={open}
-        onOpenChange={setDevToolsOpen}
-        isAdmin={isAdmin}
-        adminName={adminName}
-      />
     </SidebarMenuItem>
   );
 }
 
-function DevToolsSheet({
-  open,
-  onOpenChange,
-  isAdmin,
-  adminName,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  isAdmin: boolean;
-  adminName: string;
-}) {
+/**
+ * Floating trigger and non-modal panel, mounted once by the app shell so it stays
+ * reachable on every page. Tapping the trigger or pressing the shortcut toggles it.
+ */
+export function DevToolsLauncher({ isAdmin, adminName }: { isAdmin: boolean; adminName: string }) {
+  const impersonation = useImpersonation();
+  const simulation = useSimulation();
+  const open = useDevToolsOpen();
+  const formatForDisplay = useFormatForDisplay();
+  const [maximized, setMaximized] = useState(false);
+  const allowed = devToolsEnabled && (isAdmin || impersonation !== null);
+
+  useHotkey(
+    devToolsHotkey,
+    () => {
+      if (allowed) toggleDevTools();
+    },
+    { ignoreInputs: false },
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !event.defaultPrevented) setDevToolsOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
+  if (!allowed) return null;
+
+  return (
+    <>
+      {open ? (
+        <section
+          id={panelId}
+          role="dialog"
+          aria-label="Demo tools"
+          aria-modal="false"
+          className={cn(
+            "fixed right-4 bottom-20 z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-2xl",
+            "animate-in fade-in-0 slide-in-from-bottom-2 duration-150",
+            maximized ? "top-4" : "max-h-[min(42rem,calc(100dvh-7rem))]",
+          )}
+        >
+          <header className="flex items-start gap-2 border-b p-4">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-sm font-semibold">Demo tools</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Development only. Switch accounts and generate WhatsApp traffic while recording a
+                walkthrough.
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={maximized ? "Restore panel height" : "Maximize panel"}
+                title={maximized ? "Restore panel height" : "Maximize panel"}
+                onClick={() => setMaximized((value) => !value)}
+              >
+                {maximized ? <Minimize2Icon /> : <Maximize2Icon />}
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Hide demo tools"
+                title="Hide demo tools"
+                onClick={() => setDevToolsOpen(false)}
+              >
+                <XIcon />
+              </Button>
+            </div>
+          </header>
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
+            <DevToolsContent isAdmin={isAdmin} adminName={adminName} />
+          </div>
+          <footer className="flex items-center justify-between gap-2 border-t px-4 py-2 text-xs text-muted-foreground">
+            <span>Toggle with</span>
+            <Kbd>{formatForDisplay(devToolsHotkey)}</Kbd>
+          </footer>
+        </section>
+      ) : null}
+      <Button
+        type="button"
+        size="icon"
+        aria-label={open ? "Hide demo tools" : "Show demo tools"}
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={toggleDevTools}
+        className={cn(
+          "fixed right-4 bottom-4 z-50 size-12 rounded-full border border-black/10 shadow-lg transition-transform hover:scale-105 active:scale-95 dark:border-white/10",
+          open && "ring-3 ring-ring/40",
+        )}
+      >
+        <FlaskConicalIcon className="size-5" />
+        {simulation.running ? (
+          <span className="absolute -top-1 -right-1 rounded-full border bg-background px-1.5 py-0.5 text-[10px] font-medium text-foreground tabular-nums shadow-sm">
+            {simulation.sent}/{simulation.total}
+          </span>
+        ) : null}
+      </Button>
+    </>
+  );
+}
+
+function DevToolsContent({ isAdmin, adminName }: { isAdmin: boolean; adminName: string }) {
   const impersonation = useImpersonation();
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full gap-0 sm:max-w-md">
-        <SheetHeader className="border-b">
-          <SheetTitle>Demo tools</SheetTitle>
-          <SheetDescription>
-            Development only. Switch accounts and generate WhatsApp traffic while recording a
-            walkthrough.
-          </SheetDescription>
-        </SheetHeader>
-        <div className="flex flex-1 flex-col overflow-y-auto p-4">
-          <FieldGroup>
-            {impersonation ? (
-              <FieldSet>
-                <FieldLegend>Signed in as {impersonation.as}</FieldLegend>
-                <FieldDescription>
-                  This browser is using {impersonation.as}&apos;s real session, so you see exactly
-                  what they see.
-                </FieldDescription>
-                <Button variant="outline" onClick={() => void stopImpersonating()}>
-                  <UndoIcon data-icon="inline-start" />
-                  Back to {impersonation.original.name}
-                </Button>
-              </FieldSet>
-            ) : null}
-            {isAdmin ? (
-              <>
-                <SwitchUser adminName={adminName} />
-                <FieldSeparator />
-                <SimulatePayments />
-                <FieldSeparator />
-                <SampleData />
-              </>
-            ) : null}
-          </FieldGroup>
-        </div>
-      </SheetContent>
-    </Sheet>
+    <FieldGroup>
+      {impersonation ? (
+        <FieldSet>
+          <FieldLegend>Signed in as {impersonation.as}</FieldLegend>
+          <FieldDescription>
+            This browser is using {impersonation.as}&apos;s real session, so you see exactly what
+            they see.
+          </FieldDescription>
+          <Button variant="outline" onClick={() => void stopImpersonating()}>
+            <UndoIcon data-icon="inline-start" />
+            Back to {impersonation.original.name}
+          </Button>
+        </FieldSet>
+      ) : null}
+      {isAdmin ? (
+        <>
+          <SwitchUser adminName={adminName} />
+          <FieldSeparator />
+          <SimulatePayments />
+          <FieldSeparator />
+          <SampleData />
+        </>
+      ) : null}
+    </FieldGroup>
   );
 }
 
@@ -260,7 +358,7 @@ function SimulatePayments() {
   const simulation = useSimulation();
   const [count, setCount] = useState<number>(10);
   const [pace, setPace] = useState<(typeof paceOptions)[number]["value"]>("30s");
-  const [withProblems, setWithProblems] = useState(true);
+  const include = simulation.include;
   const paceMs = paceOptions.find((option) => option.value === pace)?.ms ?? 0;
   const progress = simulation.total > 0 ? (simulation.sent / simulation.total) * 100 : 0;
   const summary = Object.entries(simulation.counts)
@@ -272,8 +370,40 @@ function SimulatePayments() {
       <FieldLegend>Incoming WhatsApp payments</FieldLegend>
       <FieldDescription>
         Tenants forward M-Pesa confirmations. Each one goes through the real webhook pipeline, and
-        open dashboards update live.
+        open dashboards update live. Turn everything below off for clean payments only.
       </FieldDescription>
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <FieldLabel>Mix in</FieldLabel>
+          <div className="flex gap-1">
+            <Button variant="ghost" size="sm" onClick={() => setMessageMix(messageMixKeys)}>
+              All
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setMessageMix([])}>
+              Clean only
+            </Button>
+          </div>
+        </div>
+        {messageMixOptions.map((option) => (
+          <Field key={option.key} orientation="horizontal">
+            <FieldContent>
+              <FieldLabel htmlFor={`mix-${option.key}`}>{option.label}</FieldLabel>
+              <FieldDescription>{option.description}</FieldDescription>
+            </FieldContent>
+            <Switch
+              id={`mix-${option.key}`}
+              checked={include.includes(option.key)}
+              onCheckedChange={(checked: boolean) =>
+                setMessageMix(
+                  checked
+                    ? messageMixKeys.filter((key) => key === option.key || include.includes(key))
+                    : include.filter((key) => key !== option.key),
+                )
+              }
+            />
+          </Field>
+        ))}
+      </div>
       <Field>
         <FieldLabel>How many</FieldLabel>
         <ToggleGroup
@@ -322,23 +452,13 @@ function SimulatePayments() {
           ))}
         </ToggleGroup>
       </Field>
-      <Field orientation="horizontal">
-        <FieldContent>
-          <FieldLabel htmlFor="simulate-problems">Include messy messages</FieldLabel>
-          <FieldDescription>
-            About a third: unknown numbers, half payments, screenshots, Buy Goods messages, resent
-            codes and chatter.
-          </FieldDescription>
-        </FieldContent>
-        <Switch id="simulate-problems" checked={withProblems} onCheckedChange={setWithProblems} />
-      </Field>
       {simulation.running ? (
         <Button variant="outline" onClick={stopSimulation}>
           <SquareIcon data-icon="inline-start" />
           Stop
         </Button>
       ) : (
-        <Button onClick={() => void startSimulation(count, paceMs, withProblems)}>
+        <Button onClick={() => void startSimulation(count, paceMs)}>
           <ZapIcon data-icon="inline-start" />
           Send {count} {count === 1 ? "message" : "messages"}
         </Button>

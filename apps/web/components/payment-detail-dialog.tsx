@@ -320,7 +320,11 @@ function DetailsGrid({ payment }: { payment: PaymentDetail }) {
         <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-4 px-3 py-2">
           <dt className="text-muted-foreground">Proof</dt>
           <dd>
-            <PaymentMedia path={payment.original_media_path} label={payment.tenant_name} />
+            <PaymentMedia
+              path={payment.original_media_path}
+              label={payment.tenant_name}
+              size="preview"
+            />
           </dd>
         </div>
       ) : null}

@@ -28,7 +28,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
 
-import { setDevToolsOpen } from "@/components/dev/dev-tools-sheet";
+import { devToolsHotkey, toggleDevTools } from "@/components/dev/dev-tools-panel";
 import { stopImpersonating, useImpersonation } from "@/components/dev/impersonation";
 import { startSimulation, useSimulation } from "@/components/dev/simulation-store";
 import { themeOptions, useTheme } from "@/components/theme-provider";
@@ -122,6 +122,7 @@ const staffShortcuts: PageCommand[] = [
 export function CommandPalette({ mode }: { mode: WorkspaceMode }) {
   const router = useRouter();
   const open = usePaletteOpen();
+  const formatForDisplay = useFormatForDisplay();
   const { theme, setTheme } = useTheme();
   const { toggleSidebar } = useSidebar();
   const impersonation = useImpersonation();
@@ -193,16 +194,17 @@ export function CommandPalette({ mode }: { mode: WorkspaceMode }) {
                 <CommandItem
                   value="Open demo tools"
                   keywords={["power tools", "simulate", "switch user", "impersonate"]}
-                  onSelect={() => run(() => setDevToolsOpen(true))}
+                  onSelect={() => run(toggleDevTools)}
                 >
                   <FlaskConicalIcon />
-                  Open demo tools
+                  Toggle demo tools
+                  <CommandShortcut>{formatForDisplay(devToolsHotkey)}</CommandShortcut>
                 </CommandItem>
                 {isAdmin && !simulation.running ? (
                   <CommandItem
                     value="Send 10 WhatsApp payments"
                     keywords={["simulate", "messages", "demo"]}
-                    onSelect={() => run(() => startSimulation(10, 30_000, true))}
+                    onSelect={() => run(() => startSimulation(10, 30_000))}
                   >
                     <ZapIcon />
                     Send 10 WhatsApp payments over 30 seconds

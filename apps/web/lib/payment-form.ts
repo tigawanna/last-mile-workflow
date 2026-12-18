@@ -17,6 +17,7 @@ export const paymentStatusValues = [
   "rejected",
   "reconciled",
   "disputed",
+  "insufficient",
   "failed",
 ] as const;
 

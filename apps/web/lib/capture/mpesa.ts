@@ -7,6 +7,13 @@
  * Regex only finds candidates. Every result still goes to a human reviewer.
  */
 
+/**
+ * Longest message text we try to read. One M-Pesa confirmation is about 250 characters,
+ * so this leaves room for several pasted together. Anything longer is a chat log or a
+ * paste of something else: a person reads it, and the model is never sent it.
+ */
+export const MAX_MESSAGE_CHARS = 2000;
+
 export type MpesaPaybillConfirmation = {
   transactionCode: string;
   amount: number;
@@ -72,6 +79,47 @@ export function parseMpesaPaybill(text: string): MpesaPaybillConfirmation | null
     newBalance: parseKsh(balancePattern.exec(normalized)?.[1]),
     transactionCost: parseKsh(costPattern.exec(normalized)?.[1]),
   };
+}
+
+// Where a confirmation starts: an optional code-like word, then "Confirmed". A damaged
+// code (too short) still starts a confirmation, so it is counted even when not parsed.
+const confirmationStart = /(?:\b[A-Z0-9]+\s+)?\bConfirmed\b/gi;
+
+/**
+ * Tenants sometimes paste several M-Pesa confirmations into one WhatsApp message. Each
+ * is cut at its own "<code> Confirmed" and parsed on its own, so its balance and cost
+ * come from its own text. `confirmations` counts every start found, including ones that
+ * did not parse; `unreadable` is how many of those were left behind. A code repeated in
+ * the same message is kept once.
+ */
+export function parseMpesaPaybills(text: string): {
+  confirmations: number;
+  unreadable: number;
+  payments: MpesaPaybillConfirmation[];
+} {
+  const normalized = text.replace(/\s+/g, " ").trim();
+  const starts = [...normalized.matchAll(confirmationStart)].map((match) => match.index);
+  if (starts.length <= 1) {
+    const single = parseMpesaPaybill(normalized);
+    return {
+      confirmations: starts.length,
+      unreadable: single ? 0 : starts.length,
+      payments: single ? [single] : [],
+    };
+  }
+
+  const payments: MpesaPaybillConfirmation[] = [];
+  const seen = new Set<string>();
+  let unreadable = 0;
+  starts.forEach((start, index) => {
+    const parsed = parseMpesaPaybill(normalized.slice(start, starts[index + 1]));
+    if (!parsed) unreadable += 1;
+    else if (!seen.has(parsed.transactionCode)) {
+      seen.add(parsed.transactionCode);
+      payments.push(parsed);
+    }
+  });
+  return { confirmations: starts.length, unreadable, payments };
 }
 
 /**

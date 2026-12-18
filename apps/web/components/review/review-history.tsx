@@ -13,6 +13,7 @@ const decisionLabels: Record<string, string> = {
   amended: "Amended and accepted",
   rejected: "Rejected",
   disputed: "Marked disputed",
+  insufficient: "Marked insufficient",
 };
 
 const fieldLabels: Record<string, string> = {

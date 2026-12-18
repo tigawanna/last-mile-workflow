@@ -35,6 +35,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { toast } from "@/components/ui/toast";
 import { useCurrentProfile } from "@/hooks/use-current-profile";
 import { useListSearch } from "@/hooks/use-list-search";
@@ -45,14 +46,22 @@ import {
   disputeCountsQueryOptions,
   disputeFilterValues,
   disputesQueryOptions,
-  disputeTemplateQueryOptions,
+  disputeTemplatesQueryOptions,
   sendDisputeNoticesMutationOptions,
   type DisputedPayment,
   type DisputeFilter,
+  type DisputeTemplates,
 } from "@/src/data-access-layer/disputes/disputes-query-options";
 import { queryKeys } from "@/src/data-access-layer/query-keys";
 
 const filterParam = parseAsStringLiteral(disputeFilterValues).withDefault("waiting");
+type NoticeKind = keyof DisputeTemplates;
+
+const noticeLabels: Record<NoticeKind, string> = {
+  disputed: "Code not on statement",
+  insufficient: "Amount short",
+};
+
 const filterLabels: Record<DisputeFilter, string> = {
   waiting: "Not told yet",
   notified: "Told",
@@ -70,16 +79,26 @@ export function DisputesScreen() {
   const [page, setPage] = useQueryState("page", pageParam);
   const search = useListSearch();
   const [selected, setSelected] = useState<Map<string, DisputedPayment>>(new Map());
-  const [draft, setDraft] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Partial<DisputeTemplates>>({});
+  const [editing, setEditing] = useState<NoticeKind>("disputed");
   const [saveTemplate, setSaveTemplate] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const listQuery = useQuery(disputesQueryOptions(filter, search.term, page));
   const countsQuery = useQuery(disputeCountsQueryOptions);
-  const templateQuery = useQuery(disputeTemplateQueryOptions);
-  const template = draft ?? templateQuery.data ?? "";
-  const unknown = unknownPlaceholders(template);
+  const templateQuery = useQuery(disputeTemplatesQueryOptions);
+  const templates: DisputeTemplates = {
+    disputed: drafts.disputed ?? templateQuery.data?.disputed ?? "",
+    insufficient: drafts.insufficient ?? templateQuery.data?.insufficient ?? "",
+  };
+  const template = templates[editing];
+  const edited = Object.keys(drafts).length > 0;
+  const unknown = [
+    ...unknownPlaceholders(templates.disputed),
+    ...unknownPlaceholders(templates.insufficient),
+  ];
+  const setDraft = (value: string) => setDrafts((current) => ({ ...current, [editing]: value }));
 
   const send = useMutation({
     ...sendDisputeNoticesMutationOptions,
@@ -105,7 +124,7 @@ export function DisputesScreen() {
       setSelected(new Map());
       setConfirming(false);
       if (saveTemplate) {
-        setDraft(null);
+        setDrafts({});
         void queryClient.invalidateQueries({ queryKey: queryKeys.workspaceSettings });
       }
       void queryClient.invalidateQueries({ queryKey: queryKeys.disputes });
@@ -115,7 +134,9 @@ export function DisputesScreen() {
 
   const rows = listQuery.data?.rows ?? [];
   const allOnPageSelected = rows.length > 0 && rows.every((row) => selected.has(row.id));
-  const previewPayment = [...selected.values()][0] ?? rows[0] ?? null;
+  // Preview a selected payment that gets the notice being edited, so the text shown is the one sent.
+  const previewPayment =
+    [...selected.values(), ...rows].find((payment) => payment.status === editing) ?? null;
 
   function toggle(row: DisputedPayment, checked: boolean) {
     setSelected((current) => {
@@ -201,6 +222,13 @@ export function DisputesScreen() {
               <TableCell>{row.payment_date}</TableCell>
               <TableCell className="text-right tabular-nums">
                 {formatAmount(Number(row.amount), row.currency)}
+                {row.status === "insufficient" ? (
+                  <span className="block text-xs text-destructive">
+                    {row.statement_amount === null
+                      ? "amount short"
+                      : `${formatAmount(Number(row.statement_amount), row.currency)} arrived`}
+                  </span>
+                ) : null}
               </TableCell>
               <TableCell className="text-muted-foreground">
                 {row.dispute_notified_at
@@ -257,7 +285,7 @@ export function DisputesScreen() {
 
         <Card className="h-fit">
           <CardHeader>
-            <CardTitle>Dispute notice</CardTitle>
+            <CardTitle>Notice to tenants</CardTitle>
             <CardDescription>
               {selected.size === 0
                 ? "Select payments to message their tenants."
@@ -265,8 +293,33 @@ export function DisputesScreen() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
+            <ToggleGroup
+              aria-label="Which notice to edit"
+              variant="outline"
+              spacing={0}
+              value={[editing]}
+              onValueChange={(next: string[]) => {
+                const kind = next[0];
+                if (kind === "disputed" || kind === "insufficient") setEditing(kind);
+              }}
+            >
+              {(Object.keys(noticeLabels) as NoticeKind[]).map((kind) => (
+                <ToggleGroupItem
+                  key={kind}
+                  value={kind}
+                  className="px-3 aria-pressed:bg-primary/20 aria-pressed:text-primary"
+                >
+                  {noticeLabels[kind]}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
             <Field>
               <FieldLabel htmlFor="dispute-template">Message</FieldLabel>
+              <FieldDescription>
+                {editing === "disputed"
+                  ? "Sent when the code is not on the bank statement."
+                  : "Sent when the code is on the statement but less money arrived."}
+              </FieldDescription>
               <Textarea
                 id="dispute-template"
                 ref={textareaRef}
@@ -307,13 +360,13 @@ export function DisputesScreen() {
               </div>
             ) : null}
 
-            {isAdmin && draft !== null && draft !== templateQuery.data ? (
+            {isAdmin && edited ? (
               <Label className="flex items-center gap-2 text-sm font-normal">
                 <Checkbox
                   checked={saveTemplate}
                   onCheckedChange={(checked: boolean) => setSaveTemplate(checked)}
                 />
-                Save as the default notice
+                Save as the default notices
               </Label>
             ) : null}
 
@@ -339,12 +392,12 @@ export function DisputesScreen() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Send the dispute notice to {selected.size}{" "}
-              {selected.size === 1 ? "tenant" : "tenants"}?
+              Send notices to {selected.size} {selected.size === 1 ? "tenant" : "tenants"}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Each tenant gets the message with their own code, amount and date, on WhatsApp to
-              their own number. Every message is logged with your name.
+              Each tenant gets the notice that fits their payment (code not on the statement, or
+              amount short), with their own code, amount and date, on WhatsApp to their own number.
+              Every message is logged with your name.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -354,8 +407,8 @@ export function DisputesScreen() {
               onClick={() =>
                 send.mutate({
                   paymentIds: [...selected.keys()],
-                  template,
-                  saveTemplate: isAdmin && saveTemplate && draft !== null,
+                  templates,
+                  saveTemplates: isAdmin && saveTemplate && edited,
                 })
               }
             >

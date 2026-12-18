@@ -6,9 +6,18 @@ import { sendWhatsAppText } from "@/lib/whatsapp/send";
 
 const bodySchema = z.object({
   paymentIds: z.array(z.uuid()).min(1).max(100),
-  template: z.string().trim().min(10).max(1000),
-  saveTemplate: z.boolean().default(false),
+  templates: z.object({
+    disputed: z.string().trim().min(10).max(1000),
+    insufficient: z.string().trim().min(10).max(1000),
+  }),
+  saveTemplates: z.boolean().default(false),
 });
+
+/** Which notice a payment gets: the code was missing, or less money arrived than the message said. */
+const noticeKind = {
+  disputed: "dispute_notice",
+  insufficient: "insufficient_notice",
+} as const;
 
 /**
  * Send the dispute notice to the tenants of the chosen disputed payments. Each send is
@@ -20,18 +29,25 @@ export async function POST(request: Request) {
     const { user, adminClient, role } = await requireStaff(request);
     const parsed = bodySchema.safeParse(await request.json());
     if (!parsed.success) throw new ApiError(400, "Choose payments and write the message.");
-    const { paymentIds, template, saveTemplate } = parsed.data;
+    const { paymentIds, templates, saveTemplates } = parsed.data;
 
-    const unknown = unknownPlaceholders(template);
+    const unknown = [
+      ...unknownPlaceholders(templates.disputed),
+      ...unknownPlaceholders(templates.insufficient),
+    ];
     if (unknown.length > 0) {
       throw new ApiError(400, `Unknown placeholder: {${unknown[0]}}.`);
     }
 
-    if (saveTemplate) {
-      if (role !== "admin") throw new ApiError(403, "Only admins change the saved template.");
+    if (saveTemplates) {
+      if (role !== "admin") throw new ApiError(403, "Only admins change the saved templates.");
       const { error } = await callerClient(request)
         .from("workspace_settings")
-        .update({ dispute_template: template, updated_by: user.id })
+        .update({
+          dispute_template: templates.disputed,
+          insufficient_template: templates.insufficient,
+          updated_by: user.id,
+        })
         .eq("singleton", true);
       if (error) throw new ApiError(400, `Template not saved: ${error.message}`);
     }
@@ -39,17 +55,18 @@ export async function POST(request: Request) {
     const { data: payments, error } = await adminClient
       .from("payments")
       .select(
-        "id, status, tenant_id, tenant_name, tenant_phone, unit, amount, transaction_reference, payment_date, tenant:tenants(phone_e164)",
+        "id, status, tenant_id, tenant_name, tenant_phone, unit, amount, statement_amount, transaction_reference, payment_date, tenant:tenants(phone_e164)",
       )
       .in("id", paymentIds);
     if (error) throw new Error(`Could not load payments: ${error.message}`);
 
     const results: Array<{ paymentId: string; status: string; error: string | null }> = [];
     for (const payment of payments ?? []) {
-      if (payment.status !== "disputed") {
+      if (payment.status !== "disputed" && payment.status !== "insufficient") {
         results.push({ paymentId: payment.id, status: "skipped", error: "No longer disputed." });
         continue;
       }
+      const template = templates[payment.status];
       const to = payment.tenant?.phone_e164 ?? payment.tenant_phone;
       if (!to) {
         results.push({ paymentId: payment.id, status: "skipped", error: "No phone number." });
@@ -60,7 +77,7 @@ export async function POST(request: Request) {
       const { error: logError } = await adminClient.from("messages_outbound").insert({
         tenant_id: payment.tenant_id,
         payment_id: payment.id,
-        kind: "dispute_notice",
+        kind: noticeKind[payment.status],
         to_phone: to,
         template,
         body,

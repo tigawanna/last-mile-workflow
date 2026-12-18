@@ -82,10 +82,7 @@ type SamplePaymentTemplate = {
   transactionReference: string;
   status: SamplePaymentStatus;
   paymentDaysAgo: number;
-  proof?: boolean;
 };
-
-export const SAMPLE_PROOF_PATH = "sample/sample-payment-proof.pdf";
 
 export function shouldSeedPayments(existingCount: number, insertCount: number): boolean {
   if (!Number.isInteger(existingCount) || !Number.isInteger(insertCount)) return false;
@@ -105,7 +102,6 @@ const sampleTemplates = [
     transactionReference: "TSTPB00001",
     status: "received",
     paymentDaysAgo: 4,
-    proof: true,
   },
   {
     tenantName: "Sample Brian Otieno",
@@ -116,7 +112,6 @@ const sampleTemplates = [
     transactionReference: "TSTCF00002",
     status: "needs_review",
     paymentDaysAgo: 3,
-    proof: true,
   },
   {
     tenantName: "Sample Caroline Wanjiku",
@@ -127,7 +122,6 @@ const sampleTemplates = [
     transactionReference: "SAMPLE-BANK-XFER-003",
     status: "approved",
     paymentDaysAgo: 3,
-    proof: true,
   },
   {
     tenantName: "Sample Daniel Kamau",
@@ -138,7 +132,6 @@ const sampleTemplates = [
     transactionReference: "SAMPLE-BANK-REC-004",
     status: "rejected",
     paymentDaysAgo: 2,
-    proof: true,
   },
   {
     tenantName: "Sample Eunice Achieng",
@@ -149,7 +142,6 @@ const sampleTemplates = [
     transactionReference: "SAMPLE-BANK-CASH-005",
     status: "reconciled",
     paymentDaysAgo: 2,
-    proof: true,
   },
   {
     tenantName: "Sample Faith Mwangi",
@@ -160,7 +152,6 @@ const sampleTemplates = [
     transactionReference: "SAMPLE-TRANSFER-006",
     status: "failed",
     paymentDaysAgo: 1,
-    proof: true,
   },
   {
     tenantName: "Sample George Kiptoo",
@@ -171,7 +162,6 @@ const sampleTemplates = [
     transactionReference: "TSTPB00007",
     status: "needs_review",
     paymentDaysAgo: 1,
-    proof: true,
   },
   {
     tenantName: "Sample Hannah Njoki",
@@ -182,7 +172,6 @@ const sampleTemplates = [
     transactionReference: "TSTPB00008",
     status: "approved",
     paymentDaysAgo: 0,
-    proof: true,
   },
   {
     tenantName: "Sample Irene Nyambura",
@@ -193,7 +182,6 @@ const sampleTemplates = [
     transactionReference: "SAMPLE-OTHER-009",
     status: "received",
     paymentDaysAgo: 0,
-    proof: false,
   },
   {
     tenantName: "Sample Joseph Mutiso",
@@ -204,7 +192,6 @@ const sampleTemplates = [
     transactionReference: "SAMPLE-BANK-XFER-010",
     status: "needs_review",
     paymentDaysAgo: 0,
-    proof: true,
   },
   {
     tenantName: "Sample Kevin Omondi",
@@ -215,7 +202,6 @@ const sampleTemplates = [
     transactionReference: "TSTCF00011",
     status: "approved",
     paymentDaysAgo: 4,
-    proof: true,
   },
   {
     tenantName: "Sample Lydia Chepkoech",
@@ -226,7 +212,6 @@ const sampleTemplates = [
     transactionReference: "TSTPB00012",
     status: "rejected",
     paymentDaysAgo: 4,
-    proof: true,
   },
   {
     tenantName: "Sample Brian Wekesa",
@@ -237,7 +222,6 @@ const sampleTemplates = [
     transactionReference: "TSTPB00013",
     status: "disputed",
     paymentDaysAgo: 12,
-    proof: false,
   },
 ] as const satisfies readonly SamplePaymentTemplate[];
 
@@ -487,7 +471,8 @@ export function buildSamplePayments(userId: string, now: Date = new Date()): Sam
       rent_period: rentPeriod,
       notes: `Sample data for local dashboard inspection. Reference ${template.transactionReference}.`,
       status: template.status,
-      original_media_path: template.proof === false ? null : SAMPLE_PROOF_PATH,
+      // Seeded payments came from text messages or were typed in, so none has a proof file.
+      original_media_path: null,
       created_by: userId,
       reviewed_by: reviewed ? userId : null,
       reviewed_at: reviewedAt,
@@ -507,46 +492,4 @@ export function buildSamplePayments(userId: string, now: Date = new Date()): Sam
       extraction_method: fromWhatsApp ? "regex" : "manual",
     };
   });
-}
-
-export function createSampleProofPdf(lines: string[]): Uint8Array {
-  function escapePdfText(value: string): string {
-    return value.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
-  }
-
-  const content = [
-    "BT",
-    "/F1 18 Tf",
-    "72 770 Td",
-    `(${escapePdfText(lines[0] ?? "Sample payment proof")}) Tj`,
-    "/F1 12 Tf",
-    ...lines.slice(1).flatMap((line) => [`0 -24 Td`, `(${escapePdfText(line)}) Tj`]),
-    "ET",
-  ].join("\n");
-
-  let output = "%PDF-1.4\n";
-  const offsets: number[] = [0];
-
-  function addObject(object: string): void {
-    offsets.push(Buffer.byteLength(output, "ascii"));
-    output += `${offsets.length - 1} 0 obj\n${object}\nendobj\n`;
-  }
-
-  addObject("<< /Type /Catalog /Pages 2 0 R >>");
-  addObject("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  addObject(
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
-  );
-  addObject(`<< /Length ${Buffer.byteLength(content, "ascii")} >>\nstream\n${content}\nendstream`);
-  addObject("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
-
-  const xrefOffset = Buffer.byteLength(output, "ascii");
-  output += `xref\n0 ${offsets.length}\n`;
-  output += "0000000000 65535 f \n";
-  for (let index = 1; index < offsets.length; index += 1) {
-    output += `${String(offsets[index]).padStart(10, "0")} 00000 n \n`;
-  }
-  output += `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
-
-  return Buffer.from(output, "ascii");
 }

@@ -5,6 +5,7 @@ import { CircleAlertIcon } from "lucide-react";
 import { ModelExtractionSettings } from "@/components/model-extraction-settings";
 import { PageHeader } from "@/components/page-header";
 import { themeOptions, useTheme } from "@/components/theme-provider";
+import { UnreadableReplySettings } from "@/components/unreadable-reply-settings";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -96,6 +97,7 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
+      {isAdmin && userId ? <UnreadableReplySettings userId={userId} /> : null}
       {isAdmin && userId ? <ModelExtractionSettings userId={userId} /> : null}
     </div>
   );

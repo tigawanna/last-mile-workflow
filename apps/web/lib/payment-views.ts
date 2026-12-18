@@ -3,7 +3,8 @@ import { paymentMethods, type PaymentStatus } from "./supabase";
 /**
  * Review groupings staff work with. "Unverified" means no reviewer has acted on
  * the payment yet; "disputed" means month-end reconciliation could not find the
- * M-Pesa code in the bank statement.
+ * M-Pesa code in the bank statement, or found it with a different amount
+ * (`insufficient`).
  */
 export const paymentViewValues = ["all", "unverified", "verified", "disputed", "rejected"] as const;
 export type PaymentView = (typeof paymentViewValues)[number];
@@ -11,7 +12,7 @@ export type PaymentView = (typeof paymentViewValues)[number];
 export const paymentViewStatuses: Record<Exclude<PaymentView, "all">, PaymentStatus[]> = {
   unverified: ["received", "needs_review"],
   verified: ["approved", "reconciled"],
-  disputed: ["disputed"],
+  disputed: ["disputed", "insufficient"],
   rejected: ["rejected", "failed"],
 };
 

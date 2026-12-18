@@ -7,6 +7,7 @@ const statusMeta: Record<string, { label: string; variant: BadgeProps["variant"]
   approved: { label: "Approved", variant: "success-light" },
   reconciled: { label: "Reconciled", variant: "success" },
   disputed: { label: "Disputed", variant: "destructive" },
+  insufficient: { label: "Insufficient", variant: "destructive" },
   rejected: { label: "Rejected", variant: "outline" },
   failed: { label: "Failed", variant: "destructive-light" },
 };

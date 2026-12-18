@@ -82,7 +82,7 @@ No Meta account is needed to try it: Demo tools send Meta-shaped messages throug
 
 ## Demo tools
 
-Available only under `next dev` (or with `NEXT_PUBLIC_DEV_TOOLS=true`) and only to admins. Open **Demo tools** in the sidebar:
+Available only under `next dev` (or with `NEXT_PUBLIC_DEV_TOOLS=true`) and only to admins. Tap the flask button at the bottom right, press **Ctrl+Shift+`** (⌘⇧` on a Mac), or pick **Demo tools** in the sidebar. The panel stays open beside the app, can be maximized from its header, and closes with the trigger, its × button or Escape.
 
 1. **Switch user.** Sign the browser in as any staff member or tenant. It is a real Supabase session from a one-time magic-link token, so you see exactly what Row Level Security lets that user read. The banner's "Back to …" returns to the admin session. Switching is not audited, which is acceptable for local demos only.
 2. **Incoming WhatsApp payments.** Send 1, 10, 50 or 100 messages, all at once or spread over 30 seconds or 2 minutes. The "messy" switch mixes in unknown senders, resent codes, screenshots and chatter. The Meta signature check is skipped for these; signed requests to `/api/whatsapp/webhook` exercise it.
