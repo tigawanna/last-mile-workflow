@@ -1,11 +1,12 @@
 import { keepPreviousData, mutationOptions, queryOptions } from "@tanstack/react-query";
 
+import { api } from "@/data-access-layer/api";
+import { unwrap } from "@/lib/elysia/eden";
+import { paymentSearchColumns } from "@/data-access-layer/payments/payments-query-options";
+import { queryKeys } from "@/data-access-layer/query-keys";
 import { clampPage, pageRange, type Page } from "@/lib/pagination";
-import { ilikeAny } from "@/lib/search-filter";
-import { getSupabaseBrowserClient } from "@/lib/supabase";
-import { postJson } from "@/src/data-access-layer/api";
-import { paymentSearchColumns } from "@/src/data-access-layer/payments/payments-query-options";
-import { queryKeys } from "@/src/data-access-layer/query-keys";
+import { ilikeAny } from "@/lib/supabase/search-filter";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export const disputeFilterValues = ["waiting", "notified", "all"] as const;
 export type DisputeFilter = (typeof disputeFilterValues)[number];
@@ -107,11 +108,11 @@ export type DisputeSendResult = {
 
 export const sendDisputeNoticesMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.disputes, "send"],
-  mutationFn: (input: {
+  mutationFn: async (input: {
     paymentIds: string[];
     templates: DisputeTemplates;
     saveTemplates: boolean;
-  }) => postJson<DisputeSendResult>("/api/messages/dispute", input),
+  }): Promise<DisputeSendResult> => unwrap(api().messages.dispute.post(input)),
 });
 
 export const outboundMessagesForPaymentQueryOptions = (paymentId: string | null) =>

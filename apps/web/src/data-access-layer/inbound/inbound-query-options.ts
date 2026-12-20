@@ -1,10 +1,13 @@
 import { keepPreviousData, mutationOptions, queryOptions } from "@tanstack/react-query";
 
-import { getSupabaseBrowserClient, type InboundMessage } from "@/lib/supabase";
-import { postJson } from "@/src/data-access-layer/api";
-import { ilikeAny } from "@/lib/search-filter";
+import { api } from "@/data-access-layer/api";
+import { unwrap } from "@/lib/elysia/eden";
+import { queryKeys } from "@/data-access-layer/query-keys";
 import { clampPage, pageRange, type Page } from "@/lib/pagination";
-import { queryKeys } from "@/src/data-access-layer/query-keys";
+import type { paymentMethodValues } from "@/modules/payments/payment-form";
+import { ilikeAny } from "@/lib/supabase/search-filter";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { InboundMessage } from "@/types/database";
 
 export const inboundStatusValues = [
   "all",
@@ -141,7 +144,8 @@ export const captureHealthQueryOptions = queryOptions({
 
 export const manualCaptureMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.inbound, "manual-capture"],
-  mutationFn: (input: ManualCaptureInput) => postJson<ProcessingResult>("/api/inbound", input),
+  mutationFn: async (input: ManualCaptureInput): Promise<ProcessingResult> =>
+    unwrap(api().inbound.post(input)),
 });
 
 export type ManualPaymentInput = {
@@ -149,20 +153,20 @@ export type ManualPaymentInput = {
   amount: number;
   transaction_reference: string | null;
   payment_date: string;
-  payment_method: string;
+  payment_method: (typeof paymentMethodValues)[number];
 };
 
 /** Creates the payment by hand for a message the parser could not read. */
 export const manualPaymentMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.inbound, "manual-payment"],
-  mutationFn: ({ messageId, ...input }: ManualPaymentInput) =>
-    postJson<ProcessingResult>(`/api/inbound/${encodeURIComponent(messageId)}/payment`, input),
+  mutationFn: async ({ messageId, ...input }: ManualPaymentInput): Promise<ProcessingResult> =>
+    unwrap(api().inbound({ id: messageId }).payment.post(input)),
 });
 
 export const retryInboundMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.inbound, "retry"],
-  mutationFn: (messageId: string) =>
-    postJson<ProcessingResult>(`/api/inbound/${encodeURIComponent(messageId)}/retry`),
+  mutationFn: async (messageId: string): Promise<ProcessingResult> =>
+    unwrap(api().inbound({ id: messageId }).retry.post()),
 });
 
 export type UnreadableNoticeResult = {
@@ -174,6 +178,6 @@ export type UnreadableNoticeResult = {
 /** Staff action: send a failed sender the resend request again. */
 export const notifyInboundMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.inbound, "notify"],
-  mutationFn: (messageId: string) =>
-    postJson<UnreadableNoticeResult>(`/api/inbound/${encodeURIComponent(messageId)}/notify`),
+  mutationFn: async (messageId: string): Promise<UnreadableNoticeResult> =>
+    unwrap(api().inbound({ id: messageId }).notify.post()),
 });

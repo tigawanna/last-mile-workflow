@@ -1,25 +1,25 @@
 import { keepPreviousData, mutationOptions, queryOptions } from "@tanstack/react-query";
 
-import type { PaymentFormValues } from "@/lib/payment-form";
-import { ilikeAny } from "@/lib/search-filter";
+import { queryKeys } from "@/data-access-layer/query-keys";
 import { clampPage, pageRange, type Page } from "@/lib/pagination";
+import type { PaymentFormValues } from "@/modules/payments/payment-form";
 import {
   paymentViewStatuses,
   paymentViewValues,
   periodStart,
   type PaymentView,
   type Period,
-} from "@/lib/payment-views";
-import { queryKeys } from "@/src/data-access-layer/query-keys";
-import {
-  getSupabaseBrowserClient,
-  type InboundMessage,
-  type Payment,
-  type PaymentInsert,
-  type PaymentStatus,
-  type PaymentUpdate,
-  type Tenant,
-} from "@/lib/supabase";
+} from "@/modules/payments/payment-views";
+import { ilikeAny } from "@/lib/supabase/search-filter";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import type {
+  InboundMessage,
+  Payment,
+  PaymentInsert,
+  PaymentStatus,
+  PaymentUpdate,
+  Tenant,
+} from "@/types/database";
 
 export type SavePaymentInput = {
   id: string | null;

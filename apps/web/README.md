@@ -66,7 +66,7 @@ Press **Ctrl+Shift+P** (⌘⇧P on a Mac) anywhere for the command palette.
 
 ## Model reading
 
-The paybill regex reads most messages. When it cannot (a screenshot, a Buy Goods or Send Money text), and an admin has turned on **Settings → Model reading**, the message goes to an OpenRouter model through LangChain (`lib/capture/model-extraction.ts`). The model fills a Zod schema through a tool call; `lib/capture/model-fields.ts` then checks the code, amount and date before anything is saved. Payments it reads always go to review with a "Read by model" badge. Every call is logged in `model_runs` with tokens, latency and cost at the model's listed price.
+The paybill regex reads most messages. When it cannot (a screenshot, a Buy Goods or Send Money text), and an admin has turned on **Settings → Model reading**, the message goes to an OpenRouter model through `ai.extract` from `src/lib/ai` (LangChain underneath), called by `src/modules/capture/model-extraction.ts`. The model fills a Zod schema through a tool call; `src/modules/capture/model-fields.ts` then checks the code, amount and date before anything is saved. Payments it reads always go to review with a "Read by model" badge. Every call is logged in `model_runs` with tokens, latency and cost at the model's listed price.
 
 Screenshots are copied into the `payment-proof` bucket under `inbound/` on first use, so reviewers see the image even after Meta's copy expires. Demo tools draw synthetic SMS screenshots for their image messages.
 
@@ -79,7 +79,7 @@ curl "http://localhost:7000/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_t
 ## Reconciliation, disputes and export
 
 - **Reconciliation** reads every cell of the statement for M-Pesa codes, then `private.reconciliation_plan` decides what changes. The preview and `reconcile_payments` both use it, so what you preview is what is applied. A disputed payment whose code appears on a later import is moved to reconciled, which clears the dispute. Statements are kept in the private `statements` bucket.
-- **Disputes** sends each tenant the notice rendered with their own code, amount and dates (`lib/dispute-template.ts`). With `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` set it uses the Graph API; otherwise each send is logged as `simulated` in `messages_outbound`.
+- **Disputes** sends each tenant the notice rendered with their own code, amount and dates (`disputeNoticeTemplate` in `src/lib/whatsapp/templates.ts`). With `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` set it uses the Graph API; otherwise each send is logged as `simulated` in `messages_outbound`.
 - **Export** POSTs one JSON batch to the URL set on `/export`, with `X-Signature-256: sha256=<HMAC of the body>` and an `Idempotency-Key`. Payments are marked exported only on a 2xx. In development, "Use demo receiver" points it at `/api/dev/accounting-sink`, which checks the signature and totals.
 
 ## Demo tools

@@ -1,9 +1,10 @@
 import { keepPreviousData, mutationOptions, queryOptions } from "@tanstack/react-query";
 
+import { api } from "@/data-access-layer/api";
+import { unwrap } from "@/lib/elysia/eden";
+import { queryKeys } from "@/data-access-layer/query-keys";
 import { clampPage, pageRange, type Page } from "@/lib/pagination";
-import { getSupabaseBrowserClient } from "@/lib/supabase";
-import { getJson, postJson } from "@/src/data-access-layer/api";
-import { queryKeys } from "@/src/data-access-layer/query-keys";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export type ReadyPayment = {
   id: string;
@@ -59,7 +60,7 @@ export const accountingDestinationQueryOptions = queryOptions({
         .from("workspace_settings")
         .select("id, accounting_webhook_url")
         .single(),
-      getJson<{ secretConfigured: boolean }>("/api/accounting/settings"),
+      unwrap(api().accounting.settings.get()),
     ]);
     if (settings.error) throw new Error(settings.error.message);
     return { ...settings.data, secretConfigured: server.secretConfigured };
@@ -87,8 +88,8 @@ export type ExportResult = {
 
 export const exportPaymentsMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.accountingExports, "send"],
-  mutationFn: (paymentIds: string[] | null) =>
-    postJson<ExportResult>("/api/accounting/export", { paymentIds }),
+  mutationFn: async (paymentIds: string[] | null): Promise<ExportResult> =>
+    unwrap(api().accounting.export.post({ paymentIds })),
 });
 
 /** Count only, for the overview: verified payments the accounting system has not received. */

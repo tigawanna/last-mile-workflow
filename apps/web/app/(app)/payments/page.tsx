@@ -34,26 +34,26 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentProfile } from "@/hooks/use-current-profile";
 import { useListSearch } from "@/hooks/use-list-search";
+import {
+  paymentViewCountsQueryOptions,
+  paymentsQueryOptions,
+} from "@/data-access-layer/payments/payments-query-options";
 import { pageParam } from "@/lib/pagination";
-import { paymentMethodValues } from "@/lib/payment-form";
+import { paymentMethodValues } from "@/modules/payments/payment-form";
 import {
   formatPaymentMethod,
   paymentViewLabels,
   paymentViewValues,
   periodDescriptions,
-} from "@/lib/payment-views";
+} from "@/modules/payments/payment-views";
 import {
   paymentMethodFilterValues,
   paymentMethodParam,
   paymentViewParam,
   periodParam,
   tenantPhoneParam,
-} from "@/lib/search-params";
-import type { Payment } from "@/lib/supabase";
-import {
-  paymentViewCountsQueryOptions,
-  paymentsQueryOptions,
-} from "@/src/data-access-layer/payments/payments-query-options";
+} from "@/modules/payments/search-params";
+import type { Payment } from "@/types/database";
 
 export default function PaymentsPage() {
   return (

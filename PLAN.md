@@ -10,7 +10,7 @@ The project runs locally and is shown through Demo tools; nothing here assumes a
 - Dashboard numbers come from plain filtered queries (`select … where status in (…) and created_at >= …`), not bespoke RPCs. Add an RPC only when a query genuinely cannot be expressed through PostgREST.
 - Anything that costs the client money per use (outbound messages, model calls) is off by default, opt-in in Settings, and shows a cost estimate next to the switch.
 - A tenant's data is only ever looked up by an identity the server resolved (verified WhatsApp sender, signed-in session), never by an identifier the model or the message text supplied.
-- UI uses stock shadcn components from `apps/web/components/ui`. Do not fork primitives for one-off styling.
+- UI uses stock shadcn components from `apps/web/src/components/ui`. Do not fork primitives for one-off styling.
 
 ## Status vocabulary
 
@@ -21,7 +21,7 @@ The project runs locally and is shown through Demo tools; nothing here assumes a
 | Disputed                | `disputed`                 | Month-end reconciliation could not find the M-Pesa code  |
 | Rejected                | `rejected`, `failed`       | Reviewer rejected it, or processing failed               |
 
-Source of truth: `apps/web/lib/payment-views.ts`.
+Source of truth: `apps/web/src/modules/payments/payment-views.ts`.
 
 ## Done
 
@@ -40,11 +40,11 @@ Source of truth: `apps/web/lib/payment-views.ts`.
 
 Migrations `20261211100000_tenant_role.sql` and `20261211100100_capture_and_review.sql`.
 
-**Capture** (`app/api/whatsapp/webhook/route.ts`, `lib/capture/`)
+**Capture** (`src/modules/capture/whatsapp-routes.ts`, `src/modules/capture/`)
 
 - [x] `GET` answers Meta's verification handshake with `WHATSAPP_VERIFY_TOKEN`.
 - [x] `POST` checks `X-Hub-Signature-256` (HMAC-SHA256 of the raw body with `WHATSAPP_APP_SECRET`, timing-safe), then stores every message in `inbound_messages` before replying. Storage failure returns 500 so Meta redelivers. Redeliveries dedupe on the WhatsApp message id. Delivery receipts (`statuses`) are counted and dropped. An optional `WHATSAPP_PHONE_NUMBER_ID` ignores traffic for other numbers on the same app.
-- [x] Parsing runs in `after()`, so Meta gets its 200 quickly. The paybill regex (`lib/capture/mpesa.ts`) extracts code, amount, account, date and time.
+- [x] Parsing runs in `after()`, so Meta gets its 200 quickly. The paybill regex (`src/modules/capture/mpesa.ts`) extracts code, amount, account, date and time.
   - `processed`: a payment was created (`received`, or `needs_review` when the sender is unknown).
   - `duplicate`: the M-Pesa code was already captured; linked to the existing payment.
   - `ignored`: not a payment (chatter).
@@ -74,8 +74,8 @@ The dashboard is recorded for demos rather than deployed, so these favour a smoo
 - [x] **Demo tools** sheet (sidebar, `components/dev/`), only in `next dev` or with `NEXT_PUBLIC_DEV_TOOLS=true`. Routes under `/api/dev` return 404 otherwise and require an admin.
   - **Switch user**: signs the browser in as any staff member or tenant via a one-time magic-link token (`/api/dev/impersonate`). Tenants without a login get one (`tenant-<id>@demo.invalid`). The admin's own session is kept in localStorage; the banner's "Back to …" restores it.
   - **Incoming WhatsApp payments**: 1/10/50/100 messages, all at once or spread over 30 s / 2 min, optionally with messy ones (unknown numbers, half payments, screenshots, Buy Goods texts, resent codes, chatter). Each is a Meta-shaped payload run through the real store-and-process path. The run continues with the sheet closed; the sidebar shows progress.
-  - **Sample data**: add 10 tenants, add 3 months of reconciled past rent, clear everything simulated (markers in `lib/dev/demo-data.ts`). Seed data is untouched.
-- [x] **Realtime** (`hooks/use-realtime-sync.ts`, migration `20261211120000_realtime.sql`): payments, messages, tenants and reviews stream to every open screen. Changes are batched into one refetch, staff get a toast for new payments, and the header shows Live / Offline. Tenants receive only their own rows (RLS).
+  - **Sample data**: add 10 tenants, add 3 months of reconciled past rent, clear everything simulated (markers in `src/modules/dev/demo-data.ts`). Seed data is untouched.
+- [x] **Realtime** (`src/hooks/use-realtime-sync.ts`, migration `20261211120000_realtime.sql`): payments, messages, tenants and reviews stream to every open screen. Changes are batched into one refetch, staff get a toast for new payments, and the header shows Live / Offline. Tenants receive only their own rows (RLS).
 - [x] **Detail dialogs**: clicking a payment row opens details, "read from the message vs saved now" with amended fields marked, the WhatsApp message, what the parser reads, the raw Meta message object, review history, and actions (verify, dispute, reject, edit, delete). Clicking a capture-log row opens the message with Retry and Open payment.
 - [x] Seed: `admin@email.com` (admin), `test@email.com` (employee), `tenant@email.com` (tenant, linked to Sample Amina Njoroge). The password is the email. It also seeds 13 tenants, 10 WhatsApp messages (two failed, one chatter) and one unknown sender ("Sample G. Kiptoo") to try Identify.
 - [x] Self-signups are now inactive until an admin enables them. Previously a self-signup was an active employee who could read every payment.
@@ -106,9 +106,9 @@ Three days. Each day ends with the app running and the Demo tools walkthrough st
 Migration `20261217090000_model_extraction.sql`.
 
 - [x] `workspace_settings` (one row: `model_extraction_enabled`, `model_id`; admin-only update, audited) and `model_runs` (message, model, input kind, outcome, tokens, cost at listed price, latency, output, error). Both are in the realtime publication and `affectedKeys`. The accounting URL and dispute template columns come with Day 2 and Day 3.
-- [x] `lib/capture/model-extraction.ts`: LangChain `ChatOpenAI` pointed at OpenRouter, `withStructuredOutput` through a tool call (`record_mpesa_payment`) against the Zod schema in `lib/capture/model-fields.ts`. `validateModelExtraction` refuses a code that is not 10 letters and digits, a missing amount or date, and a date more than two days after the message arrived.
-- [x] `lib/capture/process.ts`: regex first; when it fails on M-Pesa-looking text, or the message is an image, and model reading is on with a key set, the model reads it. Results: payment as `needs_review` with `extraction_method = 'model'`, `ignored` when the model says it is not a confirmation, `failed` with the reason otherwise. With model reading off, behaviour is unchanged.
-- [x] Images: `lib/capture/media.ts` downloads from the Graph API with `WHATSAPP_ACCESS_TOKEN` and copies the image into `payment-proof/inbound/` (`inbound_messages.media_path`). Demo tools draw a synthetic SMS screenshot with `next/og` for each simulated image message; "Clear simulated data" removes them.
+- [x] `src/modules/capture/model-extraction.ts` calls `ai.extract` from `src/lib/ai`, which wraps LangChain `ChatOpenAI` pointed at OpenRouter, `withStructuredOutput` through a tool call (`record_mpesa_payment`) against the Zod schema in `src/modules/capture/model-fields.ts`. `validateModelExtraction` refuses a code that is not 10 letters and digits, a missing amount or date, and a date more than two days after the message arrived.
+- [x] `src/modules/capture/process.ts`: regex first; when it fails on M-Pesa-looking text, or the message is an image, and model reading is on with a key set, the model reads it. Results: payment as `needs_review` with `extraction_method = 'model'`, `ignored` when the model says it is not a confirmation, `failed` with the reason otherwise. With model reading off, behaviour is unchanged.
+- [x] Images: `src/modules/capture/media.ts` downloads from the Graph API with `WHATSAPP_ACCESS_TOKEN` and copies the image into `payment-proof/inbound/` (`inbound_messages.media_path`). Demo tools draw a synthetic SMS screenshot with `next/og` for each simulated image message; "Clear simulated data" removes them.
 - [x] Settings → **Model reading** (admin): switch, searchable model picker from OpenRouter's public list (image input and tool calling, cheapest first, batch-only variants left out), price per million tokens, a per-message estimate, and this month's calls, failures and spend from `model_runs`. Without `OPENROUTER_API_KEY` the switch is disabled and the card says how to add it.
 - [x] Review dialog shows the screenshot and a "Read by model · <model id>" badge; payment details already compare what was read with what is saved. The capture log dialog shows the screenshot.
 - [ ] **Run it against a real key.** The chain was checked against a stubbed OpenRouter response (request shape, tool call, image part, token usage, validation). No live call has been made yet: add `OPENROUTER_API_KEY`, turn on model reading, send a messy Demo tools run and check that screenshots and Buy Goods texts land in review with sensible fields. If the chosen model handles tool calls badly, pick another in Settings.
@@ -118,13 +118,13 @@ Migration `20261217090000_model_extraction.sql`.
 Migrations `20261217120000_reconciliation_and_outbound.sql` and `20261217120100_statements_bucket.sql`.
 
 - [x] `reconciliation_runs`, `payments.reconciliation_run_id`, `payment_reviews.decision` gains `reconciled`. The matching rule lives once, in `private.reconciliation_plan`; `preview_reconciliation` reads it and `reconcile_payments` applies it in one transaction, re-checking each payment's status under lock and writing a review row per change.
-- [x] `/reconciliation` (admin): month, `.xlsx` or `.csv` upload (stored in the private `statements` bucket), preview, apply. `lib/reconciliation/statement.ts` reads every cell of every sheet and collects anything shaped like an M-Pesa code, so column layout does not matter.
+- [x] `/reconciliation` (admin): month, `.xlsx` or `.csv` upload (stored in the private `statements` bucket), preview, apply. `src/modules/reconciliation/statement.ts` reads every cell of every sheet and collects anything shaped like an M-Pesa code, so column layout does not matter.
 - [x] Preview groups: verified and found → reconciled; unreviewed, tenant named, found → reconciled (shown separately); unreviewed, sender unknown, found → left alone until identified; disputed and found → reconciled, clearing the dispute; verified and not found → disputed; statement codes that match no payment → "on the statement, not claimed", shown but not stored.
 - [x] Only M-Pesa payments (`m_pesa_paybill`, `m_pesa_confirmation`) paid during the month are considered. Rejected, failed and reconciled payments are never touched. A disputed payment is only touched when the statement lists its code, which clears the dispute: a corrected statement, or one imported again later in the month, settles it without anyone editing the payment by hand.
 - [x] Demo tools: "Sample statement (.xlsx / .csv)" on the reconciliation page, built from the database with three approved codes left off and three unclaimed lines. The M-Pesa code sits inside the narrative text.
 - [x] `messages_outbound` (staff read all; tenants read their own) and `payments.dispute_notified_at`. `workspace_settings.dispute_template` holds the default notice.
 - [x] `/disputes` (staff): disputed payments, "Not told yet / Told / All", search, paging, select, edit the notice with placeholder buttons (`{tenant_name}`, `{code}`, `{amount}`, `{payment_date}`, `{period}`, `{unit}`), see it rendered for a selected tenant, send. Admins can save the edited notice as the default. Sidebar badge counts disputes not told yet.
-- [x] `lib/whatsapp/send.ts`: Graph API text message with `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`; `simulated` without them. Messages go to the tenant's own number, never an alternate.
+- [x] `src/lib/whatsapp/send.ts`: Graph API text message with `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`; `simulated` without them. Messages go to the tenant's own number, never an alternate.
 - [x] Payment details have a "Sent to tenant" tab; the tenant's home page shows "Messages from the office".
 - [ ] Live WhatsApp: a dispute notice is usually outside the 24-hour window, so Meta requires an approved template. Mapping the notice to a template is a live-setup task and is not built.
 

@@ -1,32 +1,36 @@
-import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { treaty, type Treaty } from "@elysiajs/eden";
 
-/** Headers for calls to this app's own API routes, which verify the Supabase session. */
-export async function authHeaders(): Promise<Record<string, string>> {
-  const supabase = getSupabaseBrowserClient();
-  const { data, error } = await supabase.auth.getSession();
-  if (error) throw new Error(error.message);
-  const accessToken = data.session?.access_token;
+import type { app } from "@/modules/api/app";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
-  return {
-    "Content-Type": "application/json",
-    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-  };
+type ApiClient = Treaty.Create<typeof app>["api"];
+
+function createClient(): ApiClient {
+  // The client sends the signed-in user's browser session, so it has no meaning on the
+  // server. Server code calls the modules and the data access layer directly.
+  if (typeof window === "undefined") {
+    throw new Error("api() runs in the browser only. Call the module directly on the server.");
+  }
+  return treaty<typeof app>(window.location.origin, {
+    headers: async () => {
+      const supabase = getSupabaseBrowserClient();
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw new Error(error.message);
+      const accessToken = data.session?.access_token;
+      return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+    },
+    onResponse: async (response) => {
+      if (response.headers.get("content-disposition")?.startsWith("attachment")) {
+        return await response.blob();
+      }
+    },
+  }).api;
 }
 
-export async function postJson<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(path, {
-    method: "POST",
-    headers: await authHeaders(),
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const result = (await response.json()) as T & { error?: string };
-  if (!response.ok) throw new Error(result.error ?? `Request failed (${response.status}).`);
-  return result;
-}
+let client: ApiClient | null = null;
 
-export async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(path, { headers: await authHeaders() });
-  const result = (await response.json()) as T & { error?: string };
-  if (!response.ok) throw new Error(result.error ?? `Request failed (${response.status}).`);
-  return result;
+/** The typed Eden Treaty client for this app's own API. Browser only. */
+export function api(): ApiClient {
+  client ??= createClient();
+  return client;
 }

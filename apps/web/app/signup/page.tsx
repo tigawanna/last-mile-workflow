@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
 import { z } from "zod";
 
 import { AuthFormHeader, AuthShell } from "@/components/auth-shell";
@@ -13,8 +13,8 @@ import {
   signInMutationOptions,
   signInWithOAuthMutationOptions,
   type OAuthProvider,
-} from "@/src/data-access-layer/auth/auth-mutation-options";
-import { useAppForm } from "@/lib/form";
+} from "@/data-access-layer/auth/auth-mutation-options";
+import { useAppForm } from "@/lib/tanstack/form/form";
 
 const signupFormSchema = z
   .object({

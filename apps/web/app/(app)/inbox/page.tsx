@@ -12,16 +12,14 @@ import {
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Suspense, useState } from "react";
 
-import { ListToolbar } from "@/components/list-toolbar";
-import { useListSearch } from "@/hooks/use-list-search";
-import { TablePagination } from "@/components/table-pagination";
-import { pageParam } from "@/lib/pagination";
 import { CaptureHealthAlert } from "@/components/capture-health-alert";
 import { InboundDetailDialog } from "@/components/inbound-detail-dialog";
-import { processingStatusMeta, ProcessingStatusBadge } from "@/components/message-source";
+import { ListToolbar } from "@/components/list-toolbar";
+import { ProcessingStatusBadge, processingStatusMeta } from "@/components/message-source";
 import { PageHeader } from "@/components/page-header";
 import { PaymentDetailDialog } from "@/components/payment-detail-dialog";
 import { PaymentSheet } from "@/components/payment-sheet";
+import { TablePagination } from "@/components/table-pagination";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -53,6 +51,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { useCurrentProfile } from "@/hooks/use-current-profile";
+import { useListSearch } from "@/hooks/use-list-search";
 import {
   captureHealthQueryOptions,
   inboundMessagesQueryOptions,
@@ -62,10 +62,10 @@ import {
   retryInboundMutationOptions,
   type InboundStatusFilter,
   type ProcessingResult,
-} from "@/src/data-access-layer/inbound/inbound-query-options";
-import { useCurrentProfile } from "@/hooks/use-current-profile";
-import type { InboundMessage, Payment } from "@/lib/supabase";
-import { queryKeys } from "@/src/data-access-layer/query-keys";
+} from "@/data-access-layer/inbound/inbound-query-options";
+import { queryKeys } from "@/data-access-layer/query-keys";
+import { pageParam } from "@/lib/pagination";
+import type { InboundMessage, Payment } from "@/types/database";
 
 const filterLabels: Record<InboundStatusFilter, string> = {
   all: "All",
@@ -253,7 +253,8 @@ function Inbox() {
                         <ProcessingStatusBadge status={message.processing_status} />
                         {message.escalated_at ? (
                           <Badge variant="warning-light">Needs manual check</Badge>
-                        ) : message.failure_notice_sent_at ? (
+                        ) : null}
+                        {!message.escalated_at && message.failure_notice_sent_at ? (
                           <Badge variant="outline">Resend requested</Badge>
                         ) : null}
                       </div>

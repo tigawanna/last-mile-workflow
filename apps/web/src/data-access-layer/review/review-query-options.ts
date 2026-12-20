@@ -1,18 +1,18 @@
 import { keepPreviousData, mutationOptions, queryOptions } from "@tanstack/react-query";
 
+import { paymentSearchColumns } from "@/data-access-layer/payments/payments-query-options";
+import { queryKeys } from "@/data-access-layer/query-keys";
 import { clampPage, pageRange, type Page } from "@/lib/pagination";
-import { paymentViewStatuses } from "@/lib/payment-views";
-import { ilikeAny } from "@/lib/search-filter";
-import {
-  getSupabaseBrowserClient,
-  type InboundMessage,
-  type Payment,
-  type PaymentReview,
-  type PaymentStatus,
-  type Tenant,
-} from "@/lib/supabase";
-import { paymentSearchColumns } from "@/src/data-access-layer/payments/payments-query-options";
-import { queryKeys } from "@/src/data-access-layer/query-keys";
+import { paymentViewStatuses } from "@/modules/payments/payment-views";
+import { ilikeAny } from "@/lib/supabase/search-filter";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import type {
+  InboundMessage,
+  Payment,
+  PaymentReview,
+  PaymentStatus,
+  Tenant,
+} from "@/types/database";
 
 export type ReviewItem = Payment & {
   inbound_message: Pick<

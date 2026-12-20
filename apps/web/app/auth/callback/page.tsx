@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 
-import { exchangeOAuthCodeMutationOptions } from "@/src/data-access-layer/auth/auth-mutation-options";
+import { exchangeOAuthCodeMutationOptions } from "@/data-access-layer/auth/auth-mutation-options";
 
 export default function AuthCallbackPage() {
   const router = useRouter();

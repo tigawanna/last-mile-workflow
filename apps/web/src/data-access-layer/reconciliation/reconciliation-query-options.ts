@@ -1,8 +1,9 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 
-import { getSupabaseBrowserClient } from "@/lib/supabase";
-import { authHeaders, postJson } from "@/src/data-access-layer/api";
-import { queryKeys } from "@/src/data-access-layer/query-keys";
+import { api } from "@/data-access-layer/api";
+import { unwrap, unwrapBlob } from "@/lib/elysia/eden";
+import { queryKeys } from "@/data-access-layer/query-keys";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export type PlanOutcome =
   | "reconcile"
@@ -48,42 +49,29 @@ export const reconciliationRunsQueryOptions = queryOptions({
 
 export const previewStatementMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.reconciliationRuns, "preview"],
-  mutationFn: async ({ file, period }: { file: File; period: string }) => {
-    const form = new FormData();
-    form.set("file", file);
-    form.set("period", period);
-    // Let the browser set the multipart boundary: drop the JSON content type.
-    const { "Content-Type": _json, ...headers } = await authHeaders();
-    const response = await fetch("/api/reconciliation/preview", {
-      method: "POST",
-      headers,
-      body: form,
-    });
-    const result = (await response.json()) as ReconciliationPreview & { error?: string };
-    if (!response.ok) throw new Error(result.error ?? `Preview failed (${response.status}).`);
-    return result;
-  },
+  mutationFn: async ({
+    file,
+    period,
+  }: {
+    file: File;
+    period: string;
+  }): Promise<ReconciliationPreview> => unwrap(api().reconciliation.preview.post({ file, period })),
 });
 
 export const applyStatementMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.reconciliationRuns, "apply"],
-  mutationFn: (input: { period: string; filePath: string; fileName: string }) =>
-    postJson<{ run: { id: string; matched_count: number; disputed_count: number } }>(
-      "/api/reconciliation/apply",
-      input,
-    ),
+  mutationFn: async (input: {
+    period: string;
+    filePath: string;
+    fileName: string;
+  }): Promise<{ run: { id: string; matched_count: number; disputed_count: number } }> =>
+    unwrap(api().reconciliation.apply.post(input)),
 });
 
 /** Demo tools: download a synthetic statement for the month. */
 export async function downloadSampleStatement(period: string, format: "xlsx" | "csv") {
-  const response = await fetch(`/api/dev/statement?period=${period}&format=${format}`, {
-    headers: await authHeaders(),
-  });
-  if (!response.ok) {
-    const result = (await response.json().catch(() => ({}))) as { error?: string };
-    throw new Error(result.error ?? `Download failed (${response.status}).`);
-  }
-  const url = URL.createObjectURL(await response.blob());
+  const blob = await unwrapBlob(api().dev.statement.get({ query: { period, format } }));
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = `sample-statement-${period}.${format}`;

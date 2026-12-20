@@ -1,12 +1,12 @@
-import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import type { Session } from "@supabase/supabase-js";
+import { mutationOptions, queryOptions } from "@tanstack/react-query";
 
 import {
   createAccount,
   type CreateAccountInput,
-} from "@/src/data-access-layer/auth/create-account-action";
-import { queryKeys } from "@/src/data-access-layer/query-keys";
-import { getSupabaseBrowserClient } from "@/lib/supabase";
+} from "@/data-access-layer/auth/create-account-action";
+import { queryKeys } from "@/data-access-layer/query-keys";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export type OAuthProvider = "google" | "github";
 export type SignInInput = { email: string; password: string };

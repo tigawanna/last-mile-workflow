@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { getSupabaseAdminClient } from "@/lib/supabase-admin";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const createAccountSchema = z.object({
   email: z.email("Enter a valid email address.").trim().toLowerCase(),

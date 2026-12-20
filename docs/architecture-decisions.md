@@ -4,7 +4,7 @@ Decisions for **Last Mile Workflow** and the reasons behind them. What is built 
 
 ## ADR-0001: Separate Meta authentication from staff authentication
 
-**Status:** Accepted, implemented in `apps/web/app/api/whatsapp/webhook/route.ts`
+**Status:** Accepted, implemented in `apps/web/src/modules/capture/whatsapp-routes.ts` (mounted by `apps/web/app/api/[[...slugs]]/route.ts`)
 
 ### Context
 

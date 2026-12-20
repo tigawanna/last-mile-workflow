@@ -36,16 +36,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentProfile } from "@/hooks/use-current-profile";
 import { useListSearch } from "@/hooks/use-list-search";
 import { useWorkspaceMode } from "@/hooks/use-workspace-mode";
-import { periodDescriptions } from "@/lib/payment-views";
-import { periodParam } from "@/lib/search-params";
-import { readyToExportCountQueryOptions } from "@/src/data-access-layer/accounting/accounting-query-options";
-import type { Payment } from "@/lib/supabase";
-import { cn } from "@/lib/utils";
+import { readyToExportCountQueryOptions } from "@/data-access-layer/accounting/accounting-query-options";
 import {
   paymentSummaryQueryOptions,
   recentPaymentsQueryOptions,
   type PaymentSummary,
-} from "@/src/data-access-layer/payments/payments-query-options";
+} from "@/data-access-layer/payments/payments-query-options";
+import { periodDescriptions } from "@/modules/payments/payment-views";
+import { periodParam } from "@/modules/payments/search-params";
+import type { Payment } from "@/types/database";
+import { cn } from "@/lib/utils";
 
 const RECENT_LIMIT = 10;
 

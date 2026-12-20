@@ -1,11 +1,12 @@
 import { keepPreviousData, mutationOptions, queryOptions } from "@tanstack/react-query";
 
-import { normalizePhone } from "@/lib/phone";
-import { ilikeAny } from "@/lib/search-filter";
-import { paymentViewStatuses } from "@/lib/payment-views";
-import { getSupabaseBrowserClient, type Payment, type Tenant } from "@/lib/supabase";
-import { monthKey } from "@/lib/tenant-balance";
-import { queryKeys } from "@/src/data-access-layer/query-keys";
+import { queryKeys } from "@/data-access-layer/query-keys";
+import { paymentViewStatuses } from "@/modules/payments/payment-views";
+import { normalizePhone } from "@/utils/phone";
+import { ilikeAny } from "@/lib/supabase/search-filter";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { Payment, Tenant } from "@/types/database";
+import { monthKey } from "@/modules/tenants/tenant-balance";
 
 export type TenantWithMonth = Tenant & { verifiedThisMonth: number };
 

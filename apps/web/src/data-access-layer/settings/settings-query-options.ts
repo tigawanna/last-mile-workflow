@@ -1,8 +1,9 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 
-import { getSupabaseBrowserClient } from "@/lib/supabase";
-import { getJson } from "@/src/data-access-layer/api";
-import { queryKeys } from "@/src/data-access-layer/query-keys";
+import { api } from "@/data-access-layer/api";
+import { unwrap } from "@/lib/elysia/eden";
+import { queryKeys } from "@/data-access-layer/query-keys";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export type ExtractionModel = {
   id: string;
@@ -35,14 +36,14 @@ export const workspaceSettingsQueryOptions = queryOptions({
 
 export const extractionModelsQueryOptions = queryOptions({
   queryKey: queryKeys.extractionModels,
-  queryFn: () => getJson<ExtractionModelCatalog>("/api/settings/models"),
+  queryFn: (): Promise<ExtractionModelCatalog> => unwrap(api().settings.models.get()),
   // OpenRouter's list changes rarely; the server caches it for an hour too.
   staleTime: 10 * 60 * 1000,
 });
 
 export const modelUsageQueryOptions = queryOptions({
   queryKey: queryKeys.modelUsage,
-  queryFn: () => getJson<ModelUsage>("/api/model-runs/summary"),
+  queryFn: (): Promise<ModelUsage> => unwrap(api()["model-runs"].summary.get()),
 });
 
 export type ModelSettingsInput = {
