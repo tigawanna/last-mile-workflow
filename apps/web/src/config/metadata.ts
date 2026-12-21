@@ -2,6 +2,9 @@ import type { Metadata, Viewport } from "next";
 
 const siteUrl = "https://lastmile.app";
 
+const ogImageAlt =
+  "Last Mile Workflow logo with the steps Receive, Review and Reconcile for every rent payment";
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
 
@@ -47,6 +50,12 @@ export const metadata: Metadata = {
     canonical: "/",
   },
 
+  // app/favicon.ico is picked up by Next's file convention; these add the larger sizes.
+  icons: {
+    icon: [{ url: "/favicon-96x96.png", sizes: "96x96", type: "image/png" }],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+
   openGraph: {
     type: "website",
     locale: "en_KE",
@@ -55,6 +64,7 @@ export const metadata: Metadata = {
     title: "Last Mile | WhatsApp Payment Capture and Reconciliation",
     description:
       "Capture payment confirmations from WhatsApp automatically, emit webhooks to your accounting software, track every payment, and reconcile monthly against bank records.",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: ogImageAlt }],
   },
 
   twitter: {
@@ -62,6 +72,7 @@ export const metadata: Metadata = {
     title: "Last Mile | WhatsApp Payment Capture and Reconciliation",
     description:
       "Parse WhatsApp payment confirmations automatically, sync to accounting via webhooks, and reconcile monthly with bank records.",
+    images: [{ url: "/og.png", alt: ogImageAlt }],
   },
 
   appleWebApp: {

@@ -15,13 +15,13 @@ import {
   SettingsIcon,
   UserRoundIcon,
   UsersIcon,
-  WalletCardsIcon,
   WifiOffIcon,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { BrandMark } from "@/components/brand-mark";
 import { CommandPaletteMenuItem } from "@/components/command-palette";
 import { DashboardSidebarUser } from "@/components/dashboard-sidebar-user";
 import { DevToolsMenuItem } from "@/components/dev/dev-tools-panel";
@@ -151,9 +151,7 @@ export function AppSidebar({
               tooltip="Last Mile Workflow"
               render={<Link href="/" onClick={() => setOpenMobile(false)} />}
             >
-              <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <WalletCardsIcon className="size-4" aria-hidden />
-              </span>
+              <BrandMark className="size-8!" />
               <span className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-semibold">Last Mile Workflow</span>
                 <span className="truncate text-xs text-muted-foreground">Rent payment review</span>

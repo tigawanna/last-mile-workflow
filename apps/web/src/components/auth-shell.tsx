@@ -1,6 +1,8 @@
 "use client";
 
-import { CheckIcon, CreditCardIcon } from "lucide-react";
+import { CheckIcon } from "lucide-react";
+
+import { BrandMark } from "@/components/brand-mark";
 
 const highlights = [
   "Review payment proof + corrected details",
@@ -29,9 +31,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         <div aria-hidden className="pointer-events-none absolute inset-0" style={wideDots} />
 
         <div className="relative z-10 flex items-center gap-3">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <CreditCardIcon className="size-4" aria-hidden />
-          </div>
+          <BrandMark className="size-9" />
           <span className="font-mono text-xs font-medium tracking-[0.18em] uppercase">
             Last Mile Workflow
           </span>
