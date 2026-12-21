@@ -17,9 +17,7 @@ If you want a version fitted to your own office, bank or accounting system, [ope
 
 ## With Last Mile Workflow
 
-
 https://github.com/user-attachments/assets/0efe9b11-86ec-413f-88b6-0aca834c4d97
-
 
 1. **Capture.** Tenants forward to the office's WhatsApp Business number. A plain-text SMS is read with a parser. Screenshots, including photos of RTGS transfer slips, are read by an AI model through OpenRouter, and every call is logged with its cost. A PDF goes straight to review with the file attached, for a person to read. The sender is matched to a tenant by phone number.
 2. **Review.** Next morning, staff go through the queue: the tenant's message on the left, what was captured on the right. Accept, amend a misread figure, or reject, from the keyboard. Every decision is audited, and the original reading is never overwritten.
