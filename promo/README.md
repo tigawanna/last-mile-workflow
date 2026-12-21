@@ -14,7 +14,14 @@ npm run dev                                      # Remotion Studio
 npx remotion render Promo out/last-mile-workflow-promo.mp4
 ```
 
-The render is 1920×1080 at 30 fps, with no audio track.
+The render is 1920×1080 at 30 fps, with no audio track. Remotion's output is about 14 MB, too big for GitHub to preview, so compress it before copying it to `media/`:
+
+```sh
+ffmpeg -i out/last-mile-workflow-promo.mp4 -c:v libx264 -preset veryslow -crf 30 -tune animation \
+  -pix_fmt yuv420p -movflags +faststart -an media/last-mile-workflow-promo.mp4
+```
+
+That gives about 4 MB with the text still sharp.
 
 ## Where things are
 
