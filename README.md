@@ -2,10 +2,6 @@
 
 Rent collection for a property-management office whose tenants pay by M-Pesa into a bank paybill. Tenants forward their M-Pesa confirmation to the office's WhatsApp Business number. The app reads the payment out of the message or screenshot, matches it to the tenant, queues it for a one-click review, can confirm receipt to the tenant with their new balance, and at month end checks every payment against the bank statement.
 
-[![A forwarded M-Pesa SMS is read, matched to its tenant and queued for review](promo/media/preview.gif)](promo/media/last-mile-workflow-promo.mp4)
-
-[Watch the 82-second walkthrough](promo/media/last-mile-workflow-promo.mp4) (MP4, no sound). The video is a Remotion project in [`promo/`](promo/), built from screenshots of the app running on the demo seed.
-
 ## Why I built it
 
 I used to work at a property-management office and watched rent come in this way, one forwarded text message at a time. Later I built a version of this workflow for them, pitched it, and they run it today. This repository is an open-source write-up of that work: the same workflow, rebuilt on sample data so anyone can run it.
@@ -20,6 +16,10 @@ If you want a version fitted to your own office, bank or accounting system, [ope
 4. The payment then sits in an unconfirmed state until the bank statement arrives at month end. Someone checks each M-Pesa code by hand: is it on the statement at all, and is the amount the same? A forwarded SMS is plain text and can be edited, so a message that says KES 10,000 can match a bank row of KES 5,000.
 
 ## With Last Mile Workflow
+
+
+https://github.com/user-attachments/assets/0efe9b11-86ec-413f-88b6-0aca834c4d97
+
 
 1. **Capture.** Tenants forward to the office's WhatsApp Business number. A plain-text SMS is read with a parser. Screenshots, including photos of RTGS transfer slips, are read by an AI model through OpenRouter, and every call is logged with its cost. A PDF goes straight to review with the file attached, for a person to read. The sender is matched to a tenant by phone number.
 2. **Review.** Next morning, staff go through the queue: the tenant's message on the left, what was captured on the right. Accept, amend a misread figure, or reject, from the keyboard. Every decision is audited, and the original reading is never overwritten.
