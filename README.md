@@ -2,6 +2,10 @@
 
 Rent collection for a property-management office whose tenants pay by M-Pesa into the bank's paybill. Tenants forward the M-Pesa confirmation SMS to a WhatsApp Business number; the app captures it, reads the payment out of it, and queues it for staff to verify. At month end it checks every verified M-Pesa code against the bank statement, flags the ones the bank never received, and messages those tenants.
 
+[![A forwarded M-Pesa SMS is read, matched to its tenant and queued for review](promo/media/preview.gif)](promo/media/last-mile-workflow-promo.mp4)
+
+[Watch the 82-second walkthrough](promo/media/last-mile-workflow-promo.mp4) (MP4, no sound). The video is a Remotion project in [`promo/`](promo/), built from screenshots of the app running on the demo seed.
+
 ## The problem
 
 A bank deposit comes with a paper receipt. An M-Pesa payment into the bank's paybill comes with a text message, and the only thing the office can do with a text message is have the tenant forward it. In practice that means:

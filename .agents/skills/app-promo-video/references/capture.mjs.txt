@@ -1,0 +1,72 @@
+// Captures 1440x900 @2x dark-mode screenshots of a locally running app.
+//
+//   npm i playwright-core            # beside this file, in the scratchpad
+//   BASE=http://localhost:3000 node capture.mjs <out-dir>
+//
+// Edit `SIGN_IN` and `SHOTS` for the app. Sign in only with seeded demo
+// accounts on localhost, or leave SIGN_IN null for guest / local-first apps.
+import { chromium } from "playwright-core";
+import { mkdirSync, readdirSync } from "node:fs";
+
+const out = process.argv[2] ?? "shots";
+const base = process.env.BASE ?? "http://localhost:3000";
+mkdirSync(out, { recursive: true });
+
+// Use whatever Chromium Playwright already downloaded on this machine.
+const cache = `${process.env.HOME}/.cache/ms-playwright`;
+const chromiumDir = readdirSync(cache)
+  .filter((d) => /^chromium-\d+$/.test(d))
+  .sort()
+  .at(-1);
+const executablePath = `${cache}/${chromiumDir}/chrome-linux64/chrome`;
+
+// Demo credentials from the project's seed, or null.
+const SIGN_IN = { path: "/login", email: "admin@email.com", password: "admin@email.com" };
+
+// name, path, and an optional action that opens a dialog or menu first.
+const SHOTS = [
+  { name: "overview", path: "/" },
+  {
+    name: "review-dialog",
+    path: "/review",
+    before: async (page) => {
+      await page.getByRole("button", { name: "Start review" }).click();
+      await page.waitForTimeout(1500);
+    },
+  },
+  {
+    name: "palette",
+    path: "/",
+    before: async (page) => {
+      await page.keyboard.press("Control+Shift+P");
+      await page.waitForTimeout(800);
+    },
+  },
+];
+
+const browser = await chromium.launch({ executablePath });
+const context = await browser.newContext({
+  viewport: { width: 1440, height: 900 },
+  deviceScaleFactor: 2,
+  colorScheme: "dark",
+});
+const page = await context.newPage();
+
+if (SIGN_IN) {
+  await page.goto(`${base}${SIGN_IN.path}`);
+  await page.fill('input[type="email"]', SIGN_IN.email);
+  await page.fill('input[type="password"]', SIGN_IN.password);
+  await page.click('button[type="submit"]');
+  await page.waitForLoadState("networkidle");
+}
+
+for (const shot of SHOTS) {
+  await page.goto(`${base}${shot.path}`);
+  await page.waitForTimeout(shot.settle ?? 2500);
+  if (shot.before) await shot.before(page);
+  await page.mouse.move(1430, 10);
+  await page.screenshot({ path: `${out}/${shot.name}.png` });
+  console.log("saved", shot.name);
+}
+
+await browser.close();
