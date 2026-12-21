@@ -1,23 +1,50 @@
 # Last Mile Workflow
 
-Rent collection for a property-management office whose tenants pay by M-Pesa into the bank's paybill. Tenants forward the M-Pesa confirmation SMS to a WhatsApp Business number; the app captures it, reads the payment out of it, and queues it for staff to verify. At month end it checks every verified M-Pesa code against the bank statement, flags the ones the bank never received, and messages those tenants.
+Rent collection for a property-management office whose tenants pay by M-Pesa into a bank paybill. Tenants forward their M-Pesa confirmation to the office's WhatsApp Business number. The app reads the payment out of the message or screenshot, matches it to the tenant, queues it for a one-click review, can confirm receipt to the tenant with their new balance, and at month end checks every payment against the bank statement.
 
 [![A forwarded M-Pesa SMS is read, matched to its tenant and queued for review](promo/media/preview.gif)](promo/media/last-mile-workflow-promo.mp4)
 
 [Watch the 82-second walkthrough](promo/media/last-mile-workflow-promo.mp4) (MP4, no sound). The video is a Remotion project in [`promo/`](promo/), built from screenshots of the app running on the demo seed.
 
-## The problem
+## Why I built it
 
-A bank deposit comes with a paper receipt. An M-Pesa payment into the bank's paybill comes with a text message, and the only thing the office can do with a text message is have the tenant forward it. In practice that means:
+I used to work at a property-management office and watched rent come in this way, one forwarded text message at a time. Later I built a version of this workflow for them, pitched it, and they run it today. This repository is an open-source write-up of that work: the same workflow, rebuilt on sample data so anyone can run it.
 
-- Tenants forward confirmations to an agent's personal phone, which becomes a work phone around the clock.
-- The agent recognises the sender's number, decides which shop or unit it is for, prints the message, and types the figures into a spreadsheet and again into the accounting system.
-- At month end the bank sends a spreadsheet of every payment into the paybill. Someone checks each M-Pesa code by hand. A code the office recorded but the bank does not list means the payment never arrived, or the tenant forwarded the wrong message, and that tenant has to be contacted.
+If you want a version fitted to your own office, bank or accounting system, [open an issue](https://github.com/tigawanna/last-mile-workflow/issues) or reach me through my GitHub profile and we can work something out. Or take the code and change it however you like.
 
-## What the app does
+## The manual way
+
+1. The tenant pays the bank's paybill from M-Pesa and gets a confirmation SMS with the M-Pesa code, the amount and the date.
+2. They forward that SMS to the property agent, usually on the agent's personal phone.
+3. The agent works out who sent it from their contacts, finds that tenant in the accounting software and types the payment in.
+4. The payment then sits in an unconfirmed state until the bank statement arrives at month end. Someone checks each M-Pesa code by hand: is it on the statement at all, and is the amount the same? A forwarded SMS is plain text and can be edited, so a message that says KES 10,000 can match a bank row of KES 5,000.
+
+## With Last Mile Workflow
+
+1. **Capture.** Tenants forward to the office's WhatsApp Business number. A plain-text SMS is read with a parser. Screenshots, including photos of RTGS transfer slips, are read by an AI model through OpenRouter, and every call is logged with its cost. A PDF goes straight to review with the file attached, for a person to read. The sender is matched to a tenant by phone number.
+2. **Review.** Next morning, staff go through the queue: the tenant's message on the left, what was captured on the right. Accept, amend a misread figure, or reject, from the keyboard. Every decision is audited, and the original reading is never overwritten.
+3. **Receipt.** If the office turns it on, an accepted payment sends the tenant a WhatsApp message: received, recorded as paid, awaiting bank confirmation, and their new balance.
+4. **Follow-up.** Payments filter by status (waiting, rejected, failed to read, disputed), and tenants filter by who has not paid this month.
+5. **Reconciliation.** Upload the bank statement (`.xlsx` or CSV). A code the bank never received turns red. A code that is on the statement for a smaller amount turns amber. Either one sends the tenant an editable notice in one click, asking them to check the message or come to the office.
+6. **Export.** Verified payments go to the accounting system's webhook, signed.
+
+## Screens
+
+|                                                                                                      |                                                                                                                               |
+| ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| ![Overview of today's payments and what needs attention](promo/public/screens/overview.png)          | ![Review dialog: the forwarded SMS beside the captured code, amount, date and tenant](promo/public/screens/review-dialog.png) |
+| Overview                                                                                             | Review: what the tenant sent beside what was captured                                                                         |
+| ![Capture log of every inbound WhatsApp message and how it was read](promo/public/screens/inbox.png) | ![Payments list filtered by status](promo/public/screens/payments-filter.png)                                                 |
+| Capture log: every inbound message and how it was read                                               | Payments filtered by status                                                                                                   |
+| ![Tenants filtered to those who have not paid this month](promo/public/screens/tenants-unpaid.png)   | ![Disputes with an editable notice to the tenant](promo/public/screens/disputes.png)                                          |
+| Tenants who have not paid this month                                                                 | Disputes and the notice to the tenant                                                                                         |
+
+All names, phone numbers and M-Pesa codes in the screenshots and video are sample data from the seed.
+
+## How it fits together
 
 ```text
-Tenant forwards M-Pesa SMS to the WhatsApp Business number
+Tenant forwards M-Pesa SMS or screenshot to the WhatsApp Business number
         │
         ▼
 Meta webhook → /api/whatsapp/webhook
@@ -25,18 +52,20 @@ Meta webhook → /api/whatsapp/webhook
         ▼
 Capture
         │  sender matched to a tenant by phone; regex reads code, amount, account, date
-        │  an OpenRouter model reads screenshots and other formats when the regex cannot
+        │  an OpenRouter model reads screenshots when the regex cannot; PDFs go to a person
         ▼
 Review queue
         │  staff accept, amend or reject each payment; every decision is audited
+        │  optional "payment received" WhatsApp reply with the tenant's new balance
         ▼
 Accounting export
         │  an admin sends verified payments to the accounting system's webhook, signed
         ▼
 Month-end reconciliation
-        │  bank statement imported; codes found → reconciled, missing → disputed
+        │  bank statement imported; code found → reconciled
+        │  code missing → disputed (red); amount short → mismatch (amber)
         ▼
-Dispute notice to the tenant, from an editable template
+Notice to the tenant, from an editable template
 ```
 
 ## Stack
