@@ -1,10 +1,13 @@
 import { keepPreviousData, mutationOptions, queryOptions } from "@tanstack/react-query";
 
-import { getSupabaseBrowserClient, type InboundMessage } from "@/lib/supabase";
-import { postJson } from "@/src/data-access-layer/api";
-import { ilikeAny } from "@/lib/search-filter";
+import { api } from "@/data-access-layer/api";
+import { unwrap } from "@/lib/elysia/eden";
+import { queryKeys } from "@/data-access-layer/query-keys";
 import { clampPage, pageRange, type Page } from "@/lib/pagination";
-import { queryKeys } from "@/src/data-access-layer/query-keys";
+import type { paymentMethodValues } from "@/modules/payments/payment-form";
+import { ilikeAny } from "@/lib/supabase/search-filter";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { InboundMessage } from "@/types/database";
 
 export const inboundStatusValues = [
   "all",
@@ -35,6 +38,7 @@ export type ManualCaptureInput = {
 
 export type CaptureHealth = {
   failed: number;
+  escalated: number;
   stuck: number;
   receivedToday: number;
 };
@@ -119,22 +123,29 @@ export const captureHealthQueryOptions = queryOptions({
 
     const count = () =>
       supabase.from("inbound_messages").select("id", { count: "exact", head: true });
-    const [failed, stuck, today] = await Promise.all([
+    const [failed, escalated, stuck, today] = await Promise.all([
       count().eq("processing_status", "failed"),
+      count().eq("processing_status", "failed").not("escalated_at", "is", null),
       count().eq("processing_status", "pending").lt("created_at", stuckBefore),
       count().gte("received_at", startOfToday.toISOString()),
     ]);
-    const firstError = failed.error ?? stuck.error ?? today.error;
+    const firstError = failed.error ?? escalated.error ?? stuck.error ?? today.error;
     if (firstError) throw new Error(firstError.message);
 
-    return { failed: failed.count ?? 0, stuck: stuck.count ?? 0, receivedToday: today.count ?? 0 };
+    return {
+      failed: failed.count ?? 0,
+      escalated: escalated.count ?? 0,
+      stuck: stuck.count ?? 0,
+      receivedToday: today.count ?? 0,
+    };
   },
   refetchInterval: 60_000,
 });
 
 export const manualCaptureMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.inbound, "manual-capture"],
-  mutationFn: (input: ManualCaptureInput) => postJson<ProcessingResult>("/api/inbound", input),
+  mutationFn: async (input: ManualCaptureInput): Promise<ProcessingResult> =>
+    unwrap(api().inbound.post(input)),
 });
 
 export type ManualPaymentInput = {
@@ -142,18 +153,31 @@ export type ManualPaymentInput = {
   amount: number;
   transaction_reference: string | null;
   payment_date: string;
-  payment_method: string;
+  payment_method: (typeof paymentMethodValues)[number];
 };
 
 /** Creates the payment by hand for a message the parser could not read. */
 export const manualPaymentMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.inbound, "manual-payment"],
-  mutationFn: ({ messageId, ...input }: ManualPaymentInput) =>
-    postJson<ProcessingResult>(`/api/inbound/${encodeURIComponent(messageId)}/payment`, input),
+  mutationFn: async ({ messageId, ...input }: ManualPaymentInput): Promise<ProcessingResult> =>
+    unwrap(api().inbound({ id: messageId }).payment.post(input)),
 });
 
 export const retryInboundMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.inbound, "retry"],
-  mutationFn: (messageId: string) =>
-    postJson<ProcessingResult>(`/api/inbound/${encodeURIComponent(messageId)}/retry`),
+  mutationFn: async (messageId: string): Promise<ProcessingResult> =>
+    unwrap(api().inbound({ id: messageId }).retry.post()),
+});
+
+export type UnreadableNoticeResult = {
+  status: "simulated" | "sent" | "failed";
+  body: string;
+  error: string | null;
+};
+
+/** Staff action: send a failed sender the resend request again. */
+export const notifyInboundMutationOptions = mutationOptions({
+  mutationKey: [...queryKeys.inbound, "notify"],
+  mutationFn: async (messageId: string): Promise<UnreadableNoticeResult> =>
+    unwrap(api().inbound({ id: messageId }).notify.post()),
 });

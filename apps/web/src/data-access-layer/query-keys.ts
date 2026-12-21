@@ -6,4 +6,11 @@ export const queryKeys = {
   dashboard: ["dashboard"] as const,
   tenants: ["tenants"] as const,
   inbound: ["inbound"] as const,
+  workspaceSettings: ["workspace-settings"] as const,
+  extractionModels: ["extraction-models"] as const,
+  modelUsage: ["model-usage"] as const,
+  reconciliationRuns: ["reconciliation-runs"] as const,
+  disputes: ["disputes"] as const,
+  outboundMessages: ["outbound-messages"] as const,
+  accountingExports: ["accounting-exports"] as const,
 };

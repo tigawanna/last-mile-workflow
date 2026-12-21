@@ -10,8 +10,6 @@ import {
   buildSamplePayments,
   buildSampleTenants,
   DEMO_TENANT_INDEX,
-  createSampleProofPdf,
-  SAMPLE_PROOF_PATH,
   shouldSeedPayments,
 } from "./sample-payments.ts";
 
@@ -176,21 +174,6 @@ async function seedSamplePayments(
     );
     return;
   }
-
-  const { error: proofError } = await adminClient.storage
-    .from("payment-proof")
-    .upload(
-      SAMPLE_PROOF_PATH,
-      createSampleProofPdf([
-        "Sample payment proof",
-        "This document is clearly illustrative sample data.",
-        "No real customer, payment, or transaction is represented.",
-        "Reference: SAMPLE-PAYMENT-PROOF",
-        "Amount: KES sample amount",
-      ]),
-      { contentType: "application/pdf", upsert: true },
-    );
-  if (proofError) throw proofError;
 
   const tenants = buildSampleTenants().map((tenant, index) => ({
     ...tenant,

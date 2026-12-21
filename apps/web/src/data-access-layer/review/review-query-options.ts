@@ -1,18 +1,21 @@
 import { keepPreviousData, mutationOptions, queryOptions } from "@tanstack/react-query";
 
+import { api } from "@/data-access-layer/api";
+import { paymentSearchColumns } from "@/data-access-layer/payments/payments-query-options";
+import { queryKeys } from "@/data-access-layer/query-keys";
 import { clampPage, pageRange, type Page } from "@/lib/pagination";
-import { paymentViewStatuses } from "@/lib/payment-views";
-import { ilikeAny } from "@/lib/search-filter";
-import {
-  getSupabaseBrowserClient,
-  type InboundMessage,
-  type Payment,
-  type PaymentReview,
-  type PaymentStatus,
-  type Tenant,
-} from "@/lib/supabase";
-import { paymentSearchColumns } from "@/src/data-access-layer/payments/payments-query-options";
-import { queryKeys } from "@/src/data-access-layer/query-keys";
+import { paymentViewStatuses } from "@/modules/payments/payment-views";
+import { ilikeAny } from "@/lib/supabase/search-filter";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { unwrap } from "@/lib/elysia/eden";
+import { toast } from "@/components/ui/toast";
+import type {
+  InboundMessage,
+  Payment,
+  PaymentReview,
+  PaymentStatus,
+  Tenant,
+} from "@/types/database";
 
 export type ReviewItem = Payment & {
   inbound_message: Pick<
@@ -144,9 +147,28 @@ export const reviewPaymentMutationOptions = mutationOptions({
       p_note: input.note,
     });
     if (error) throw new Error(error.message);
+    if (data.status === "approved") await sendReceiptNotice(data.id);
     return data;
   },
 });
+
+/**
+ * The optional "payment received" message to the tenant. The review already succeeded,
+ * so a failed send is reported and the review stands; the server sends at most one
+ * message per payment and logs every attempt.
+ */
+async function sendReceiptNotice(paymentId: string) {
+  try {
+    const result = await unwrap(api().messages.receipt.post({ paymentId }));
+    if (result.status === "failed") throw new Error(result.error ?? "WhatsApp refused it.");
+  } catch (error) {
+    toast.add({
+      title: "Payment message not sent",
+      description: error instanceof Error ? error.message : String(error),
+      type: "error",
+    });
+  }
+}
 
 export const attachTenantMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.payments, "attach-tenant"],

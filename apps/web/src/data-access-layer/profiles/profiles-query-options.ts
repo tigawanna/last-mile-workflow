@@ -1,7 +1,8 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 
-import { queryKeys } from "@/src/data-access-layer/query-keys";
-import { getSupabaseBrowserClient, type AppProfile } from "@/lib/supabase";
+import { queryKeys } from "@/data-access-layer/query-keys";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { AppProfile } from "@/types/database";
 
 export type ProfileUpdates = Partial<Pick<AppProfile, "full_name" | "role" | "is_active">>;
 

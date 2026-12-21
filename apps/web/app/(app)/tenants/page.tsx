@@ -16,10 +16,9 @@ import { useQueryState } from "nuqs";
 import { useListSearch } from "@/hooks/use-list-search";
 import { Suspense, useState } from "react";
 
-import { TablePagination } from "@/components/table-pagination";
-import { pageParam, paginate } from "@/lib/pagination";
 import { ListToolbar } from "@/components/list-toolbar";
 import { PageHeader } from "@/components/page-header";
+import { TablePagination } from "@/components/table-pagination";
 import { TenantForm } from "@/components/tenant-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -62,18 +61,23 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatAmount } from "@/lib/payment-views";
-import { tenantFilterParam, tenantFilterValues, type TenantFilter } from "@/lib/search-params";
-import { queryKeys } from "@/src/data-access-layer/query-keys";
+import { queryKeys } from "@/data-access-layer/query-keys";
 import {
   emptyTenantForm,
   saveTenantMutationOptions,
-  tenantToForm,
   tenantListQueryOptions,
   tenantsQueryOptions,
+  tenantToForm,
   type TenantFormValues,
   type TenantWithMonth,
-} from "@/src/data-access-layer/tenants/tenants-query-options";
+} from "@/data-access-layer/tenants/tenants-query-options";
+import { pageParam, paginate } from "@/lib/pagination";
+import { formatAmount } from "@/modules/payments/payment-views";
+import {
+  tenantFilterParam,
+  tenantFilterValues,
+  type TenantFilter,
+} from "@/modules/payments/search-params";
 
 function monthStatus(
   tenant: TenantWithMonth,

@@ -1,37 +1,27 @@
 import { mutationOptions } from "@tanstack/react-query";
 
-import { authHeaders } from "@/src/data-access-layer/api";
-import { queryKeys } from "@/src/data-access-layer/query-keys";
-import type { AppRole } from "@/lib/supabase";
+import { api } from "@/data-access-layer/api";
+import { unwrap } from "@/lib/elysia/eden";
+import { queryKeys } from "@/data-access-layer/query-keys";
+import type { AppRole } from "@/types/database";
 
 export type CreateUserInput = {
   email: string;
   password: string;
   full_name: string;
-  role: AppRole;
+  role: Exclude<AppRole, "tenant">;
 };
 
 export const createUserMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.profiles, "create-user"],
   mutationFn: async (values: CreateUserInput): Promise<void> => {
-    const response = await fetch("/api/users", {
-      method: "POST",
-      headers: await authHeaders(),
-      body: JSON.stringify(values),
-    });
-    const result = (await response.json()) as { error?: string };
-    if (!response.ok) throw new Error(result.error ?? "Unable to create user.");
+    await unwrap(api().users.post(values));
   },
 });
 
 export const deleteUserMutationOptions = mutationOptions({
   mutationKey: [...queryKeys.profiles, "delete-user"],
   mutationFn: async (id: string): Promise<void> => {
-    const response = await fetch(`/api/users/${id}`, {
-      method: "DELETE",
-      headers: await authHeaders(),
-    });
-    const result = (await response.json()) as { error?: string };
-    if (!response.ok) throw new Error(result.error ?? "Unable to delete user.");
+    await unwrap(api().users({ id }).delete());
   },
 });

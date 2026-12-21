@@ -2,8 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   buildSamplePayments,
-  createSampleProofPdf,
-  SAMPLE_PROOF_PATH,
   shouldSeedPayments,
   type SamplePaymentMethod,
   type SamplePaymentStatus,
@@ -61,7 +59,12 @@ describe("sample payments", () => {
       }
       expect(payment.amount).toBeGreaterThan(0);
       expect(payment.currency).toBe("KES");
-      expect(payment.transaction_reference?.startsWith("SAMPLE-")).toBe(true);
+      if (payment.payment_method.startsWith("m_pesa")) {
+        // Shaped like a real M-Pesa code so reconciliation can find it on a statement.
+        expect(payment.transaction_reference).toMatch(/^TST[A-Z0-9]{7}$/);
+      } else {
+        expect(payment.transaction_reference?.startsWith("SAMPLE-")).toBe(true);
+      }
       expect(payment.payment_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(payment.rent_period).toBe("2026-12-01");
       expect(payment.notes).toContain("Sample data");
@@ -70,31 +73,9 @@ describe("sample payments", () => {
       expect(payment.updated_at).toBe(payment.created_at);
     }
 
-    expect(payments.some((payment) => payment.original_media_path === SAMPLE_PROOF_PATH)).toBe(
-      true,
-    );
-    expect(payments.some((payment) => payment.original_media_path === null)).toBe(true);
+    expect(payments.every((payment) => payment.original_media_path === null)).toBe(true);
     expect(payments.some((payment) => payment.reviewed_by && payment.reviewed_at)).toBe(true);
     expect(payments.some((payment) => !payment.reviewed_by && !payment.reviewed_at)).toBe(true);
-  });
-});
-
-describe("createSampleProofPdf", () => {
-  it("creates a clearly marked PDF document", () => {
-    const pdf = Buffer.from(
-      createSampleProofPdf([
-        "Sample payment proof",
-        "This document is clearly illustrative sample data.",
-        "No real customer, payment, or transaction is represented.",
-      ]),
-    ).toString("ascii");
-
-    expect(pdf.startsWith("%PDF-1.4")).toBe(true);
-    expect(pdf).toContain("Sample payment proof");
-    expect(pdf).toContain("This document is clearly illustrative sample data.");
-    expect(pdf).toContain("No real customer, payment, or transaction is represented.");
-    expect(pdf).toContain("xref");
-    expect(pdf).toContain("trailer");
   });
 });
 

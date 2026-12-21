@@ -4,6 +4,8 @@ export default defineConfig({
   staged: {
     "*": "vp check --fix",
   },
+  // Resolves each file's tsconfig `paths`, so tests in apps/web can import through `@/`.
+  resolve: { tsconfigPaths: true },
   fmt: {},
   lint: {
     jsPlugins: [
@@ -24,7 +26,7 @@ export default defineConfig({
     options: { typeAware: true, typeCheck: true },
     overrides: [
       {
-        files: ["apps/web/lib/database.types.ts"],
+        files: ["apps/web/src/lib/supabase/database.types.ts"],
         rules: { "typescript/no-redundant-type-constituents": "off" },
       },
     ],

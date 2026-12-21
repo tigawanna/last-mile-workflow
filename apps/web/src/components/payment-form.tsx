@@ -1,0 +1,104 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { useAppForm } from "@/lib/tanstack/form/form";
+import {
+  emptyPaymentForm,
+  paymentFormSchema,
+  type PaymentFormValues,
+} from "@/modules/payments/payment-form";
+import { paymentMethods } from "@/modules/payments/payment-options";
+
+export function PaymentForm({
+  initialValues,
+  onSubmit,
+  onCancel,
+  submitLabel = "Create payment",
+}: {
+  initialValues?: PaymentFormValues;
+  onSubmit: (values: PaymentFormValues) => Promise<void>;
+  onCancel: () => void;
+  submitLabel?: string;
+}) {
+  const form = useAppForm({
+    defaultValues: initialValues ?? emptyPaymentForm(),
+    validators: {
+      onChange: paymentFormSchema,
+    },
+    onSubmit: async ({ value }) => {
+      await onSubmit(value);
+    },
+  });
+
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        void form.handleSubmit();
+      }}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <form.AppField name="tenant_name">
+          {(field) => <field.TextField label="Tenant name" required />}
+        </form.AppField>
+        <form.AppField name="tenant_phone">
+          {(field) => <field.TextField label="Tenant phone" autoComplete="tel" />}
+        </form.AppField>
+        <form.AppField name="property_name">
+          {(field) => <field.TextField label="Property" />}
+        </form.AppField>
+        <form.AppField name="unit">{(field) => <field.TextField label="Unit" />}</form.AppField>
+        <form.AppField name="amount">
+          {(field) => <field.NumberField label="Amount" required min={0} />}
+        </form.AppField>
+        <form.AppField name="currency">
+          {(field) => <field.TextField label="Currency" required maxLength={3} minLength={3} />}
+        </form.AppField>
+        <form.AppField name="payment_method">
+          {(field) => (
+            <field.SelectField
+              label="Payment method"
+              required
+              options={paymentMethods.map((method) => ({
+                value: method.value,
+                label: method.label,
+              }))}
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="transaction_reference">
+          {(field) => <field.TextField label="Transaction reference" />}
+        </form.AppField>
+        <form.AppField name="payment_date">
+          {(field) => <field.TextField label="Payment date" type="date" required />}
+        </form.AppField>
+        <form.AppField name="rent_period">
+          {(field) => <field.TextField label="Rent period" type="date" />}
+        </form.AppField>
+      </div>
+
+      <form.AppField name="original_media_path">
+        {(field) => (
+          <field.TextField
+            label="Original proof URL / storage path"
+            description="Public URL, Supabase Storage object path, or uploaded proof reference."
+            maxLength={2000}
+          />
+        )}
+      </form.AppField>
+
+      <form.AppField name="notes">{(field) => <field.TextAreaField label="Notes" />}</form.AppField>
+
+      <form.AppForm>
+        <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t bg-popover px-4 py-3">
+          <Button type="button" variant="outline" onClick={onCancel}>
+            Cancel
+          </Button>
+          <form.SubscribeButton label={submitLabel} submittingLabel="Saving…" />
+        </div>
+      </form.AppForm>
+    </form>
+  );
+}
