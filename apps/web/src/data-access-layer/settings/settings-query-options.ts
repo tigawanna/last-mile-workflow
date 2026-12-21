@@ -26,7 +26,7 @@ export const workspaceSettingsQueryOptions = queryOptions({
     const { data, error } = await getSupabaseBrowserClient()
       .from("workspace_settings")
       .select(
-        "id, model_extraction_enabled, model_id, unreadable_reply_enabled, unreadable_reply_template, updated_at",
+        "id, model_extraction_enabled, model_id, unreadable_reply_enabled, unreadable_reply_template, receipt_reply_enabled, receipt_reply_template, updated_at",
       )
       .single();
     if (error) throw new Error(error.message);
@@ -81,6 +81,31 @@ export const updateUnreadableReplySettingsMutationOptions = mutationOptions({
     } = { updated_by: userId };
     if (enabled !== undefined) update.unreadable_reply_enabled = enabled;
     if (template !== undefined) update.unreadable_reply_template = template;
+    const { error } = await getSupabaseBrowserClient()
+      .from("workspace_settings")
+      .update(update)
+      .eq("id", id);
+    if (error) throw new Error(error.message);
+  },
+});
+
+export type ReceiptReplySettingsInput = {
+  id: string;
+  userId: string;
+  enabled?: boolean;
+  template?: string;
+};
+
+export const updateReceiptReplySettingsMutationOptions = mutationOptions({
+  mutationKey: [...queryKeys.workspaceSettings, "receipt-reply"],
+  mutationFn: async ({ id, userId, enabled, template }: ReceiptReplySettingsInput) => {
+    const update: {
+      updated_by: string;
+      receipt_reply_enabled?: boolean;
+      receipt_reply_template?: string;
+    } = { updated_by: userId };
+    if (enabled !== undefined) update.receipt_reply_enabled = enabled;
+    if (template !== undefined) update.receipt_reply_template = template;
     const { error } = await getSupabaseBrowserClient()
       .from("workspace_settings")
       .update(update)

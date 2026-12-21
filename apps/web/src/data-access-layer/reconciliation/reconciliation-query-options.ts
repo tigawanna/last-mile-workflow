@@ -9,6 +9,7 @@ export type PlanOutcome =
   | "reconcile"
   | "reconcile_unverified"
   | "clear_dispute"
+  | "amount_mismatch"
   | "identify_first"
   | "dispute";
 
@@ -22,6 +23,8 @@ export type PreviewPayment = {
   transaction_reference: string | null;
   payment_date: string;
   status: string;
+  /** What the bank statement shows for this code; null when the code is not on it. */
+  statement_amount: number | null;
 };
 
 export type ReconciliationPreview = {
@@ -64,8 +67,9 @@ export const applyStatementMutationOptions = mutationOptions({
     period: string;
     filePath: string;
     fileName: string;
-  }): Promise<{ run: { id: string; matched_count: number; disputed_count: number } }> =>
-    unwrap(api().reconciliation.apply.post(input)),
+  }): Promise<{
+    run: { id: string; matched_count: number; disputed_count: number; insufficient_count: number };
+  }> => unwrap(api().reconciliation.apply.post(input)),
 });
 
 /** Demo tools: download a synthetic statement for the month. */

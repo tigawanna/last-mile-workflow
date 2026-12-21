@@ -633,6 +633,8 @@ export type Database = {
           insufficient_template: string;
           model_extraction_enabled: boolean;
           model_id: string | null;
+          receipt_reply_enabled: boolean;
+          receipt_reply_template: string;
           singleton: boolean;
           unreadable_reply_enabled: boolean;
           unreadable_reply_template: string;
@@ -647,6 +649,8 @@ export type Database = {
           insufficient_template?: string;
           model_extraction_enabled?: boolean;
           model_id?: string | null;
+          receipt_reply_enabled?: boolean;
+          receipt_reply_template?: string;
           singleton?: boolean;
           unreadable_reply_enabled?: boolean;
           unreadable_reply_template?: string;
@@ -660,6 +664,8 @@ export type Database = {
           insufficient_template?: string;
           model_extraction_enabled?: boolean;
           model_id?: string | null;
+          receipt_reply_enabled?: boolean;
+          receipt_reply_template?: string;
           singleton?: boolean;
           unreadable_reply_enabled?: boolean;
           unreadable_reply_template?: string;

@@ -7,7 +7,8 @@ const statusMeta: Record<string, { label: string; variant: BadgeProps["variant"]
   approved: { label: "Approved", variant: "success-light" },
   reconciled: { label: "Reconciled", variant: "success" },
   disputed: { label: "Disputed", variant: "destructive" },
-  insufficient: { label: "Insufficient", variant: "destructive" },
+  // Amber, not red: the money arrived, just not the amount the message claimed.
+  insufficient: { label: "Insufficient", variant: "warning" },
   rejected: { label: "Rejected", variant: "outline" },
   failed: { label: "Failed", variant: "destructive-light" },
 };

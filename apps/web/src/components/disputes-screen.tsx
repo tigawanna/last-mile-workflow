@@ -223,7 +223,7 @@ export function DisputesScreen() {
               <TableCell className="text-right tabular-nums">
                 {formatAmount(Number(row.amount), row.currency)}
                 {row.status === "insufficient" ? (
-                  <span className="block text-xs text-destructive">
+                  <span className="block text-xs text-warning">
                     {row.statement_amount === null
                       ? "amount short"
                       : `${formatAmount(Number(row.statement_amount), row.currency)} arrived`}

@@ -65,3 +65,26 @@ export async function paymentsForReconciliationPreview(admin: AdminClient, payme
   }
   return rows;
 }
+
+/** One payment with what the "payment received" message needs. */
+export async function paymentForReceiptNotice(admin: AdminClient, paymentId: string) {
+  const { data, error } = await admin
+    .from("payments")
+    .select(
+      "id, status, tenant_id, tenant_name, unit, amount, transaction_reference, payment_date, tenant:tenants(full_name, phone_e164, monthly_rent, rent_start_date)",
+    )
+    .eq("id", paymentId)
+    .maybeSingle();
+  if (error) throw new Error(`Could not load the payment: ${error.message}`);
+  return data;
+}
+
+/** Every payment of one tenant, reduced to what the balance needs. */
+export async function tenantPaymentsForBalance(admin: AdminClient, tenantId: string) {
+  const { data, error } = await admin
+    .from("payments")
+    .select("amount, status, rent_period, payment_date")
+    .eq("tenant_id", tenantId);
+  if (error) throw new Error(`Could not load the tenant's payments: ${error.message}`);
+  return data ?? [];
+}

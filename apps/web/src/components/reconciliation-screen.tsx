@@ -77,6 +77,12 @@ const groupCopy: Record<PlanOutcome, { title: string; description: string; tone:
     description: "Move to disputed. Send the tenants a dispute notice from Disputes.",
     tone: "border-destructive/40",
   },
+  amount_mismatch: {
+    title: "On the statement, but the amount differs",
+    description:
+      "The bank received a different amount from the one in the tenant's message. Move to insufficient, then send the tenants the amount notice from Disputes.",
+    tone: "border-warning/50",
+  },
   identify_first: {
     title: "On the statement, sender not identified",
     description: "Left alone. Identify the sender in Review, then import again.",
@@ -86,6 +92,7 @@ const groupCopy: Record<PlanOutcome, { title: string; description: string; tone:
 
 const groupOrder: PlanOutcome[] = [
   "dispute",
+  "amount_mismatch",
   "clear_dispute",
   "reconcile_unverified",
   "identify_first",
@@ -120,7 +127,7 @@ export function ReconciliationScreen() {
     onSuccess: ({ run }) => {
       toast.add({
         title: `Statement for ${monthLabel(period)} applied`,
-        description: `${run.matched_count} reconciled, ${run.disputed_count} disputed.`,
+        description: `${run.matched_count} reconciled, ${run.disputed_count} disputed, ${run.insufficient_count} with a different amount.`,
         type: "info",
       });
       setPreview(null);
@@ -169,6 +176,7 @@ export function ReconciliationScreen() {
       preview.groups.clear_dispute.length
     : 0;
   const willDispute = preview?.groups.dispute.length ?? 0;
+  const willFlagAmount = preview?.groups.amount_mismatch.length ?? 0;
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -255,8 +263,8 @@ export function ReconciliationScreen() {
                   </Button>
                   <FieldDescription className="basis-full">
                     Demo tools: a synthetic statement for {monthLabel(period)} built from the
-                    payments in the database, with three approved codes left off and three codes
-                    nobody forwarded.
+                    payments in the database, with three approved codes left off, two that arrived
+                    short and three codes nobody forwarded.
                   </FieldDescription>
                 </>
               ) : null}
@@ -274,13 +282,16 @@ export function ReconciliationScreen() {
                 {monthLabel(preview.period)}
               </p>
               <p className="text-muted-foreground">
-                {willReconcile} will be reconciled and {willDispute} disputed.{" "}
-                {preview.groups.identify_first.length} need the sender identified first;{" "}
-                {preview.unclaimed.length} statement codes match no forwarded message.
+                {willReconcile} will be reconciled, {willDispute} disputed and {willFlagAmount}{" "}
+                flagged for a different amount. {preview.groups.identify_first.length} need the
+                sender identified first; {preview.unclaimed.length} statement codes match no
+                forwarded message.
               </p>
             </div>
             <Button
-              disabled={willReconcile + willDispute === 0 || applyMutation.isPending}
+              disabled={
+                willReconcile + willDispute + willFlagAmount === 0 || applyMutation.isPending
+              }
               onClick={() => setConfirming(true)}
             >
               Apply statement
@@ -318,9 +329,9 @@ export function ReconciliationScreen() {
               Apply the {preview ? monthLabel(preview.period) : ""} statement?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {willReconcile} payments move to reconciled and {willDispute} to disputed. Each change
-              is written to the payment&apos;s review history under your name. Disputes are not
-              moved back automatically by later imports.
+              {willReconcile} payments move to reconciled, {willDispute} to disputed and{" "}
+              {willFlagAmount} to insufficient. Each change is written to the payment&apos;s review
+              history under your name. Disputes are not moved back automatically by later imports.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -384,6 +395,11 @@ function PlanGroup({ outcome, payments }: { outcome: PlanOutcome; payments: Prev
                 <TableCell>{payment.payment_date}</TableCell>
                 <TableCell className="text-right tabular-nums">
                   {formatAmount(Number(payment.amount), payment.currency)}
+                  {outcome === "amount_mismatch" && payment.statement_amount !== null ? (
+                    <span className="block text-xs text-warning">
+                      {formatAmount(payment.statement_amount, payment.currency)} on the statement
+                    </span>
+                  ) : null}
                 </TableCell>
                 <TableCell>
                   <PaymentStatusBadge status={payment.status} />
@@ -455,6 +471,7 @@ function RunsTable({ query }: { query: ReturnType<typeof useQuery<RunsData>> }) 
           <TableHead>File</TableHead>
           <TableHead className="text-right">Reconciled</TableHead>
           <TableHead className="text-right">Disputed</TableHead>
+          <TableHead className="text-right">Amount differs</TableHead>
           <TableHead className="text-right">Not claimed</TableHead>
           <TableHead>Imported</TableHead>
         </TableRow>
@@ -477,6 +494,15 @@ function RunsTable({ query }: { query: ReturnType<typeof useQuery<RunsData>> }) 
               {run.disputed_count > 0 ? (
                 <Link className="underline underline-offset-4" href="/disputes">
                   {run.disputed_count}
+                </Link>
+              ) : (
+                0
+              )}
+            </TableCell>
+            <TableCell className="text-right tabular-nums">
+              {run.insufficient_count > 0 ? (
+                <Link className="underline underline-offset-4 text-warning" href="/disputes">
+                  {run.insufficient_count}
                 </Link>
               ) : (
                 0

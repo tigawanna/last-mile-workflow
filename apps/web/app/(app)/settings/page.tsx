@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { ReceiptReplySettings } from "@/components/receipt-reply-settings";
 import { UnreadableReplySettings } from "@/components/unreadable-reply-settings";
 import { useCurrentProfile } from "@/hooks/use-current-profile";
 import { initialsFor } from "@/lib/utils";
@@ -97,6 +98,7 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
+      {isAdmin && userId ? <ReceiptReplySettings userId={userId} /> : null}
       {isAdmin && userId ? <UnreadableReplySettings userId={userId} /> : null}
       {isAdmin && userId ? <ModelExtractionSettings userId={userId} /> : null}
     </div>

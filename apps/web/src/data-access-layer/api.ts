@@ -12,6 +12,9 @@ function createClient(): ApiClient {
     throw new Error("api() runs in the browser only. Call the module directly on the server.");
   }
   return treaty<typeof app>(window.location.origin, {
+    // Keep dates as the strings the routes' types promise. Eden would otherwise turn any
+    // date-like string ("2026-12-01", a payment_date) into a Date and break string code.
+    parseDate: false,
     headers: async () => {
       const supabase = getSupabaseBrowserClient();
       const { data, error } = await supabase.auth.getSession();

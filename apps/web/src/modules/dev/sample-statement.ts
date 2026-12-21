@@ -8,6 +8,8 @@ import type { AdminClient } from "@/lib/supabase/admin";
  * A synthetic bank statement for one month, so reconciliation can be shown end to end.
  * Built from the payments in the database, with deliberate gaps:
  * - three approved payments are left off (they will be disputed),
+ * - two payments from known tenants arrive short, with less than the tenant's message
+ *   says (they will be marked insufficient),
  * - unreviewed payments are included (the statement confirms them),
  * - three lines have codes nobody forwarded ("on the statement, not claimed").
  * The M-Pesa code sits inside the narrative text, as many banks print it.
@@ -15,6 +17,9 @@ import type { AdminClient } from "@/lib/supabase/admin";
 
 const headers = ["Txn Date", "Value Date", "Narrative", "Bank Ref", "Debit", "Credit", "Balance"];
 const MISSING_APPROVED = 3;
+const SHORT_PAYMENTS = 2;
+/** A short payment lists this share of what the message claimed, rounded to KES 100. */
+const SHORT_SHARE = 0.6;
 const UNCLAIMED = 3;
 
 function randomCode(): string {
@@ -40,7 +45,12 @@ function maskedPhone(phone: string | null): string {
   return `${digits.slice(0, 6)}XXX${digits.slice(-3)}`;
 }
 
-export type SampleStatement = { rows: string[][]; omitted: string[]; unclaimed: string[] };
+export type SampleStatement = {
+  rows: string[][];
+  omitted: string[];
+  short: string[];
+  unclaimed: string[];
+};
 
 export async function buildSampleStatement(
   admin: AdminClient,
@@ -52,7 +62,9 @@ export async function buildSampleStatement(
 
   const { data, error } = await admin
     .from("payments")
-    .select("transaction_reference, amount, payment_date, tenant_name, tenant_phone, status")
+    .select(
+      "transaction_reference, amount, payment_date, tenant_id, tenant_name, tenant_phone, status",
+    )
     .in("payment_method", ["m_pesa_paybill", "m_pesa_confirmation"])
     // Disputed payments are listed too, as on a corrected statement, so a second import
     // shows disputes being cleared.
@@ -65,12 +77,22 @@ export async function buildSampleStatement(
   const payments = data ?? [];
 
   const approved = payments.filter((payment) => payment.status === "approved");
-  const omitted = new Set(
-    approved
+  const shuffle = (list: typeof payments) =>
+    list
       .map((payment) => ({ payment, key: Math.random() }))
       .sort((a, b) => a.key - b.key)
-      .slice(0, MISSING_APPROVED)
-      .map(({ payment }) => payment.transaction_reference ?? ""),
+      .map(({ payment }) => payment.transaction_reference ?? "");
+  const omitted = new Set(shuffle(approved).slice(0, MISSING_APPROVED));
+  // Short payments need a known tenant: an unidentified sender's payment is left alone.
+  const short = new Set(
+    shuffle(
+      payments.filter(
+        (payment) =>
+          payment.tenant_id !== null &&
+          payment.status !== "disputed" &&
+          !omitted.has(payment.transaction_reference ?? ""),
+      ),
+    ).slice(0, SHORT_PAYMENTS),
   );
 
   let balance = 250_000;
@@ -83,11 +105,13 @@ export async function buildSampleStatement(
   };
 
   for (const payment of payments) {
-    if (omitted.has(payment.transaction_reference ?? "")) continue;
+    const code = payment.transaction_reference ?? "";
+    if (omitted.has(code)) continue;
+    const amount = Number(payment.amount);
     line(
       payment.payment_date,
-      `MPESA C2B ${maskedPhone(payment.tenant_phone)} ${payment.transaction_reference} ${payment.tenant_name.replace(/^Sample /, "").toUpperCase()}`,
-      Number(payment.amount),
+      `MPESA C2B ${maskedPhone(payment.tenant_phone)} ${code} ${payment.tenant_name.replace(/^Sample /, "").toUpperCase()}`,
+      short.has(code) ? Math.round((amount * SHORT_SHARE) / 100) * 100 : amount,
     );
   }
 
@@ -109,7 +133,7 @@ export async function buildSampleStatement(
     (balance - 150).toFixed(2),
   ]);
 
-  return { rows, omitted: [...omitted], unclaimed };
+  return { rows, omitted: [...omitted], short: [...short], unclaimed };
 }
 
 export function statementCsv(rows: string[][]): string {
