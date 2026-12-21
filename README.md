@@ -19,11 +19,11 @@ If you want a version fitted to your own office, bank or accounting system, [ope
 
 https://github.com/user-attachments/assets/0efe9b11-86ec-413f-88b6-0aca834c4d97
 
-1. **Capture.** Tenants forward to the office's WhatsApp Business number. A plain-text SMS is read with a parser. Screenshots, including photos of RTGS transfer slips, are read by an AI model through OpenRouter, and every call is logged with its cost. A PDF goes straight to review with the file attached, for a person to read. The sender is matched to a tenant by phone number.
+1. **Capture.** Tenants forward to the office's WhatsApp Business number. A plain-text SMS is read with a parser. Screenshots of the M-Pesa SMS are read by an AI model through OpenRouter, and every call is logged with its cost. A PDF or other document is not read automatically: it shows in the Capture log, flagged for a person to open in WhatsApp and capture by hand. The sender is matched to a tenant by phone number.
 2. **Review.** Next morning, staff go through the queue: the tenant's message on the left, what was captured on the right. Accept, amend a misread figure, or reject, from the keyboard. Every decision is audited, and the original reading is never overwritten.
 3. **Receipt.** If the office turns it on, an accepted payment sends the tenant a WhatsApp message: received, recorded as paid, awaiting bank confirmation, and their new balance.
-4. **Follow-up.** Payments filter by status (waiting, rejected, failed to read, disputed), and tenants filter by who has not paid this month.
-5. **Reconciliation.** Upload the bank statement (`.xlsx` or CSV). A code the bank never received turns red. A code that is on the statement for a smaller amount turns amber. Either one sends the tenant an editable notice in one click, asking them to check the message or come to the office.
+4. **Follow-up.** Payments filter by Unverified, Verified, Disputed and Rejected. The Capture log lists every message that could not be read. Tenants filter by who has not paid in full this month.
+5. **Reconciliation.** Upload the bank statement (`.xlsx` or CSV). A code the bank never received turns red. A code that is on the statement for a different amount turns amber. On the Disputes page, select the tenants and send each an editable notice on WhatsApp, asking them to check the message or come to the office.
 6. **Export.** Verified payments go to the accounting system's webhook, signed.
 
 ## Screens
@@ -50,7 +50,7 @@ Meta webhook → /api/whatsapp/webhook
         ▼
 Capture
         │  sender matched to a tenant by phone; regex reads code, amount, account, date
-        │  an OpenRouter model reads screenshots when the regex cannot; PDFs go to a person
+        │  an OpenRouter model reads screenshots when the regex cannot; documents are flagged for a person
         ▼
 Review queue
         │  staff accept, amend or reject each payment; every decision is audited
@@ -61,7 +61,7 @@ Accounting export
         ▼
 Month-end reconciliation
         │  bank statement imported; code found → reconciled
-        │  code missing → disputed (red); amount short → mismatch (amber)
+        │  code missing → disputed (red); amount differs → mismatch (amber)
         ▼
 Notice to the tenant, from an editable template
 ```
@@ -116,14 +116,14 @@ No Meta account is needed to try it: Demo tools send Meta-shaped messages throug
 Available only under `next dev` (or with `NEXT_PUBLIC_DEV_TOOLS=true`) and only to admins. Tap the flask button at the bottom right, press **Ctrl+Shift+`** (⌘⇧` on a Mac), or pick **Demo tools** in the sidebar. The panel stays open beside the app, can be maximized from its header, and closes with the trigger, its × button or Escape.
 
 1. **Switch user.** Sign the browser in as any staff member or tenant. It is a real Supabase session from a one-time magic-link token, so you see exactly what Row Level Security lets that user read. The banner's "Back to …" returns to the admin session. Switching is not audited, which is acceptable for local demos only.
-2. **Incoming WhatsApp payments.** Send 1, 10, 50 or 100 messages, all at once or spread over 30 seconds or 2 minutes. The "messy" switch mixes in unknown senders, resent codes, screenshots and chatter. The Meta signature check is skipped for these; signed requests to `/api/whatsapp/webhook` exercise it.
+2. **Incoming WhatsApp payments.** Send 1, 10, 50 or 100 messages, all at once or spread over 30 seconds or 2 minutes. Switches add messy payments (unknown numbers, half payments, Buy Goods messages, resent codes), broken M-Pesa texts, several payments in one message, chatter, overlong messages and screenshots. The Meta signature check is skipped for these; signed requests to `/api/whatsapp/webhook` exercise it.
 3. **Sample data.** Add 10 tenants, add 3 months of past rent, or clear everything the tools created. Seed data is left alone.
 
 **Ctrl+Shift+P** (⌘⇧P on a Mac) opens the command palette anywhere in the app.
 
 A walkthrough of the whole loop:
 
-1. Send 50 messy messages over 2 minutes and watch the overview and review queue fill. With model reading on, screenshots land in review with a "Read by model" badge.
+1. Turn on model reading in Settings, then send 50 messages over 2 minutes with the messy and screenshots switches on, and watch the overview and review queue fill. Screenshots land in review with a "Read by model" badge.
 2. Verify a batch in **Review**.
 3. On **Reconciliation**, download the sample statement for the month, upload it, preview and apply. A few verified payments become disputed. Download and import a fresh statement later to show the bank's corrected copy clearing earlier disputes.
 4. On **Disputes**, select them, adjust the notice and send. Without a WhatsApp token the messages are logged as simulated.
